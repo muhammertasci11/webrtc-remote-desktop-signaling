@@ -1,0 +1,4 @@
+# The browser client is a demo of the protocol, not the server itself.
+# Without this the HTML dominates the language bar and the repository reads
+# as a web page instead of a signaling server.
+public/* linguist-documentation
