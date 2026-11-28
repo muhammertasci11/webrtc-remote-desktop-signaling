@@ -50,3 +50,7 @@ The `public/` folder is the whole client: `index.html`, `client.js`, `style.css`
 ## Stack
 
 Node.js · Express · Socket.IO · WebRTC
+
+## License
+
+MIT — see [LICENSE](LICENSE).
