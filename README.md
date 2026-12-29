@@ -51,6 +51,10 @@ The `public/` folder is the whole client: `index.html`, `client.js`, `style.css`
 
 Node.js · Express · Socket.IO · WebRTC
 
+## Author
+
+[Muhammer Taşçı](https://muhammertasci11.github.io/) — software developer, mechatronics engineering student.
+
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT - see [LICENSE](LICENSE).
