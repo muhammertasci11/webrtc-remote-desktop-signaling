@@ -2,8 +2,11 @@ services:
   - type: web
     name: webrtc-remote-desktop-signaling
     env: node
-    buildCommand: npm install
+    buildCommand: npm ci
     startCommand: node server.js
+    healthCheckPath: /healthz
     envVars:
       - key: NODE_ENV
         value: production
+      - key: ALLOWED_ORIGIN
+        value: "*"

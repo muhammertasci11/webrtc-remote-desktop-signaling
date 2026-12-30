@@ -2,589 +2,124 @@
 <html lang="tr">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <title>Uzaktan Masaüstü (WebRTC P2P)</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="WebRTC P2P uzaktan masaüstü izleyicisi. Oturum kodu ve PIN ile host'un ekranına doğrudan bağlan.">
+    <meta name="theme-color" content="#070d19">
+    <title>Uzaktan Bağlantı · WebRTC P2P</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230e1830'/%3E%3Crect x='6' y='8' width='20' height='13' rx='2.5' fill='none' stroke='%238bb8ff' stroke-width='2'/%3E%3Cpath d='M11 25h10M16 21v4' fill='none' stroke='%238bb8ff' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="/style.css">
     <script src="/socket.io/socket.io.js"></script>
-    <style>
-        :root {
-            --bg-dark: #0f172a;
-            --card-bg: rgba(30, 41, 59, 0.85);
-            --border-color: rgba(255, 255, 255, 0.1);
-            --primary: #3b82f6;
-            --primary-hover: #2563eb;
-            --text-main: #f8fafc;
-            --text-muted: #94a3b8;
-            --danger: #ef4444;
-            --success: #22c55e;
-        }
-
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            font-family: 'Inter', sans-serif;
-        }
-
-        body {
-            background-color: var(--bg-dark);
-            color: var(--text-main);
-            min-height: 100vh;
-            overflow: hidden;
-        }
-
-        /* Modal Overlay */
-        .modal-overlay {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100vw;
-            height: 100vh;
-            background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%);
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            z-index: 1000;
-        }
-
-        .login-card {
-            background: var(--card-bg);
-            backdrop-filter: blur(16px);
-            border: 1px solid var(--border-color);
-            border-radius: 16px;
-            padding: 2.5rem;
-            width: 100%;
-            max-width: 420px;
-            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
-        }
-
-        .logo {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            color: var(--primary);
-            margin-bottom: 8px;
-        }
-
-        .logo h2 {
-            font-size: 1.5rem;
-            font-weight: 700;
-            color: var(--text-main);
-        }
-
-        .subtitle {
-            color: var(--text-muted);
-            font-size: 0.9rem;
-            margin-bottom: 24px;
-        }
-
-        /* Form inputs */
-        .input-group {
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-            margin-bottom: 16px;
-        }
-
-        .input-group label {
-            font-size: 0.85rem;
-            font-weight: 500;
-            color: var(--text-muted);
-        }
-
-        .input-group input {
-            background: rgba(15, 23, 42, 0.6);
-            border: 1px solid var(--border-color);
-            border-radius: 8px;
-            padding: 12px 16px;
-            color: var(--text-main);
-            font-size: 1rem;
-            outline: none;
-            transition: all 0.2s ease;
-        }
-
-        .input-group input:focus {
-            border-color: var(--primary);
-            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
-        }
-
-        .checkbox-group {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            margin: 16px 0;
-            cursor: pointer;
-        }
-
-        .checkbox-group input[type="checkbox"] {
-            width: 18px;
-            height: 18px;
-            accent-color: var(--primary);
-            cursor: pointer;
-        }
-
-        .checkbox-group label {
-            font-size: 0.88rem;
-            color: var(--text-main);
-            cursor: pointer;
-        }
-
-        /* Buttons */
-        .btn {
-            width: 100%;
-            padding: 12px;
-            border-radius: 8px;
-            border: none;
-            font-weight: 600;
-            font-size: 1rem;
-            cursor: pointer;
-            transition: all 0.2s ease;
-        }
-
-        .btn-primary {
-            background: var(--primary);
-            color: white;
-        }
-
-        .btn-primary:hover {
-            background: var(--primary-hover);
-        }
-
-        .btn-danger {
-            background: var(--danger);
-            color: white;
-        }
-
-        .btn-sm {
-            padding: 6px 12px;
-            font-size: 0.85rem;
-            width: auto;
-        }
-
-        .btn-icon {
-            background: transparent;
-            border: 1px solid var(--border-color);
-            color: var(--text-main);
-            padding: 6px;
-            border-radius: 6px;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        /* Error Banner */
-        .error-banner {
-            background: rgba(239, 68, 68, 0.15);
-            border: 1px solid var(--danger);
-            color: #fca5a5;
-            padding: 10px 14px;
-            border-radius: 8px;
-            font-size: 0.85rem;
-            margin-top: 16px;
-            text-align: center;
-        }
-
-        .hidden {
-            display: none !important;
-        }
-
-        /* Remote Viewer Interface */
-        .viewer-container {
-            display: flex;
-            flex-direction: column;
-            height: 100vh;
-            width: 100vw;
-            background: #000;
-        }
-
-        .top-bar {
-            height: 48px;
-            background: #0f172a;
-            border-bottom: 1px solid var(--border-color);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 0 16px;
-            z-index: 10;
-        }
-
-        .status-indicator {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 0.9rem;
-        }
-
-        .status-dot {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-        }
-
-        .status-dot.online {
-            background: var(--success);
-            box-shadow: 0 0 8px var(--success);
-        }
-
-        .mode-badge {
-            background: rgba(34, 197, 94, 0.2);
-            color: #4ade80;
-            border: 1px solid rgba(34, 197, 94, 0.4);
-            padding: 2px 8px;
-            border-radius: 12px;
-            font-size: 0.75rem;
-        }
-
-        .controls-toolbar {
-            display: flex;
-            gap: 10px;
-            align-items: center;
-        }
-
-        .canvas-wrapper {
-            flex: 1;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            overflow: hidden;
-            background: #050505;
-        }
-
-        #remote-screen {
-            max-width: 100%;
-            max-height: 100%;
-            object-fit: contain;
-            cursor: crosshair;
-            outline: none;
-        }
-
-        #remote-screen.view-only-mode {
-            cursor: default !important;
-        }
-    </style>
+    <script src="/viewer.js" defer></script>
 </head>
 <body>
-    <div id="login-modal" class="modal-overlay">
-        <div class="card login-card">
-            <div class="logo">
-                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
-                    <line x1="8" y1="21" x2="16" y2="21"></line>
-                    <line x1="12" y1="17" x2="12" y2="21"></line>
-                </svg>
-                <h2>Uzaktan Bağlantı</h2>
-            </div>
-            <p class="subtitle">Google WebRTC P2P Teknolojisi İle Doğrudan Bağlanın</p>
+    <a class="skip-link" href="#connect-form">Bağlantı formuna atla</a>
 
-            <form id="connect-form">
-                <div class="input-group">
-                    <label for="session-id">Oturum ID</label>
-                    <input type="text" id="session-id" placeholder="Örn: MUHAMMER-PC" value="MUHAMMER-PC" autocomplete="off" required>
+    <main id="connect-screen" class="screen">
+        <section class="login-card" aria-labelledby="login-title">
+            <div class="brand-mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2.5" y="3.5" width="19" height="13" rx="2.5"></rect>
+                    <path d="M8 20.5h8M12 16.5v4"></path>
+                    <path d="M7.5 8.5l2.5 2-2.5 2M12.5 12.5h4"></path>
+                </svg>
+            </div>
+            <p class="eyebrow">WebRTC P2P · Viewer</p>
+            <h1 id="login-title" class="login-title">Uzaktan bağlantı</h1>
+            <p class="login-lead">Oturum kodunu ve PIN'i gir. Ekran verisi host ile aranda doğrudan taşınır; sunucu yalnızca el sıkışmayı iletir.</p>
+
+            <form id="connect-form" novalidate>
+                <div class="field">
+                    <label class="field-label" for="session-id">
+                        <span>Oturum ID</span>
+                        <span class="field-hint">A-Z · 0-9</span>
+                    </label>
+                    <input class="input" id="session-id" name="sessionId" type="text" placeholder="OFIS-PC"
+                        autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="32" required>
                 </div>
-                <div class="input-group">
-                    <label for="pin">PIN Kodu</label>
-                    <input type="password" id="pin" placeholder="******" value="123456" required>
+                <div class="field">
+                    <label class="field-label" for="pin">
+                        <span>PIN kodu</span>
+                        <span class="field-hint">min. 4 karakter</span>
+                    </label>
+                    <input class="input" id="pin" name="pin" type="password" placeholder="••••••"
+                        autocomplete="off" maxlength="64" required>
                 </div>
-                <div class="checkbox-group">
+
+                <label class="check" for="view-only">
                     <input type="checkbox" id="view-only">
-                    <label for="view-only">👁️ Sadece Görüntüle</label>
-                </div>
+                    <span class="check-box" aria-hidden="true"></span>
+                    <span class="check-text">
+                        <span class="check-title">Sadece görüntüle</span>
+                        <span class="check-sub">Fare, klavye ve kaydırma olayları gönderilmez</span>
+                    </span>
+                </label>
+
                 <button type="submit" id="btn-connect" class="btn btn-primary">
-                    <span>Cihaza Bağlan (WebRTC P2P)</span>
+                    <span class="spinner" aria-hidden="true"></span>
+                    <span class="btn-label">Bağlan</span>
                 </button>
             </form>
-            <div id="error-msg" class="error-banner hidden"></div>
-        </div>
-    </div>
 
-    <div id="viewer-container" class="viewer-container hidden">
-        <div class="top-bar">
-            <div class="status-indicator">
-                <span class="status-dot online"></span>
-                <span id="active-session-label">Oturum: --</span>
-                <span id="mode-badge" class="mode-badge">⚡ Direct WebRTC P2P</span>
+            <div id="error-msg" class="error-banner hidden" role="alert" aria-live="assertive"></div>
+
+            <div class="login-foot">
+                <span>Host musun? <a href="/host">Ekranını paylaş</a></span>
+                <a href="https://github.com/muhammertasci11/webrtc-remote-desktop-signaling" rel="noopener">GitHub ↗</a>
             </div>
-            <div class="controls-toolbar">
-                <button id="btn-fullscreen" class="btn-icon" title="Tam Ekran">⛶</button>
-                <button id="btn-disconnect" class="btn btn-danger btn-sm">Bağlantıyı Kes</button>
+        </section>
+    </main>
+
+    <main id="viewer" class="viewer hidden" data-state="pending" aria-label="Uzak oturum">
+        <header class="top-bar">
+            <div class="bar-left">
+                <span class="status-dot" aria-hidden="true"></span>
+                <span class="session-chip">
+                    <span class="session-key">Oturum</span>
+                    <span class="session-code" id="active-session-label">—</span>
+                </span>
+                <span class="status-text" id="status-text" role="status" aria-live="polite">Host bekleniyor…</span>
+            </div>
+            <div class="bar-right">
+                <span class="stat-label" id="stream-stats" aria-hidden="true"></span>
+                <button id="btn-fullscreen" class="icon-btn" type="button" aria-label="Tam ekran" title="Tam ekran">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"></path>
+                    </svg>
+                </button>
+                <button id="btn-disconnect" class="btn-ghost-danger" type="button">Bağlantıyı kes</button>
+            </div>
+        </header>
+
+        <div class="canvas-wrap" id="canvas-wrap">
+            <span class="mode-badge">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12L13 2z"></path>
+                </svg>
+                Direct WebRTC P2P
+            </span>
+
+            <div class="canvas-placeholder" id="canvas-placeholder">
+                <div class="pulse" aria-hidden="true"><span></span></div>
+                <p id="placeholder-title">Host'un yayını başlatması bekleniyor</p>
+                <span class="placeholder-sub" id="placeholder-sub">WEBRTC EL SIKIŞMASI · SDP + ICE</span>
+            </div>
+
+            <img id="remote-screen" alt="Uzak ekran görüntüsü" tabindex="0" draggable="false">
+
+            <div class="lost-overlay hidden" id="lost-overlay" role="alertdialog" aria-modal="true" aria-labelledby="lost-title" aria-describedby="lost-desc">
+                <div class="lost-card">
+                    <div class="lost-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 8v5M12 16.5v.01"></path>
+                            <path d="M10.3 3.9L2.6 17.2A2 2 0 004.3 20.2h15.4a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"></path>
+                        </svg>
+                    </div>
+                    <h2 id="lost-title">Bağlantı koptu</h2>
+                    <p id="lost-desc">Host yayını durdurdu ya da ağ bağlantısı kesildi. Aynı kod ve PIN ile yeniden bağlanabilirsin.</p>
+                    <button class="btn btn-primary" id="btn-reconnect" type="button">Yeniden bağlan</button>
+                </div>
             </div>
         </div>
-        <div class="canvas-wrapper">
-            <img id="remote-screen" alt="Ekran" tabindex="0">
-        </div>
-    </div>
-
-    <script>
-        const socket = io({
-            transports: ['websocket', 'polling'],
-            reconnection: true,
-            reconnectionAttempts: Infinity,
-            reconnectionDelay: 1000
-        });
-
-        const loginModal = document.getElementById('login-modal');
-        const connectForm = document.getElementById('connect-form');
-        const sessionIdInput = document.getElementById('session-id');
-        const pinInput = document.getElementById('pin');
-        const viewOnlyCheckbox = document.getElementById('view-only');
-        const errorMsg = document.getElementById('error-msg');
-        const btnConnect = document.getElementById('btn-connect');
-
-        const viewerContainer = document.getElementById('viewer-container');
-        const remoteScreen = document.getElementById('remote-screen');
-        const activeSessionLabel = document.getElementById('active-session-label');
-        const modeBadge = document.getElementById('mode-badge');
-        const btnDisconnect = document.getElementById('btn-disconnect');
-        const btnFullscreen = document.getElementById('btn-fullscreen');
-
-        let remoteResolution = { width: 1920, height: 1080 };
-        let isViewOnly = false;
-        let currentBlobUrl = null;
-
-        // WebRTC Global State
-        let pc = null;
-        let videoDc = null;
-        let audioDc = null;
-        let inputDc = null;
-
-        async function startWebRTC() {
-            pc = new RTCPeerConnection({
-                iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
-            });
-
-            // Create P2P Data Channels
-            videoDc = pc.createDataChannel('video', { ordered: true });
-            audioDc = pc.createDataChannel('audio', { ordered: false });
-            inputDc = pc.createDataChannel('input', { ordered: true });
-
-            videoDc.binaryType = 'arraybuffer';
-            audioDc.binaryType = 'arraybuffer';
-
-            videoDc.onmessage = (e) => {
-                const blob = new Blob([e.data], { type: 'image/jpeg' });
-                const newUrl = URL.createObjectURL(blob);
-                remoteScreen.src = newUrl;
-                if (currentBlobUrl) {
-                    URL.revokeObjectURL(currentBlobUrl);
-                }
-                currentBlobUrl = newUrl;
-            };
-
-            audioDc.onmessage = (e) => {
-                playPCMChunk(e.data);
-            };
-
-            pc.onicecandidate = (e) => {
-                if (e.candidate) {
-                    socket.emit('webrtc_ice_candidate', e.candidate);
-                }
-            };
-
-            // Create Offer
-            const offer = await pc.createOffer();
-            await pc.setLocalDescription(offer);
-            socket.emit('webrtc_offer', { sdp: offer.sdp, type: offer.type });
-        }
-
-        socket.on('webrtc_answer', async (data) => {
-            if (pc) {
-                await pc.setRemoteDescription(new RTCSessionDescription(data));
-                console.log("[+] WebRTC P2P Bağlantısı Kuruldu!");
-            }
-        });
-
-        socket.on('webrtc_ice_candidate', async (candidateData) => {
-            if (pc && candidateData) {
-                try {
-                    await pc.addIceCandidate(new RTCIceCandidate(candidateData));
-                } catch(e) {}
-            }
-        });
-
-        connectForm.addEventListener('submit', (e) => {
-            e.preventDefault();
-            errorMsg.classList.add('hidden');
-
-            const sessionId = sessionIdInput.value.trim().toUpperCase();
-            const pin = pinInput.value.trim();
-            isViewOnly = viewOnlyCheckbox.checked;
-
-            if (!sessionId || !pin) {
-                errorMsg.textContent = 'Oturum ID ve PIN zorunludur!';
-                errorMsg.classList.remove('hidden');
-                return;
-            }
-
-            btnConnect.disabled = true;
-            btnConnect.querySelector('span').textContent = 'WebRTC Bağlantısı Başlatılıyor...';
-
-            socket.emit('join_session', { sessionId, pin }, async (res) => {
-                btnConnect.disabled = false;
-                btnConnect.querySelector('span').textContent = 'Cihaza Bağlan (WebRTC P2P)';
-
-                if (res && res.success) {
-                    if (res.resolution) remoteResolution = res.resolution;
-
-                    loginModal.classList.add('hidden');
-                    viewerContainer.classList.remove('hidden');
-                    activeSessionLabel.textContent = `Oturum: ${sessionId}`;
-
-                    if (isViewOnly) {
-                        remoteScreen.classList.add('view-only-mode');
-                    }
-                    remoteScreen.focus();
-
-                    // Start WebRTC P2P PeerConnection
-                    await startWebRTC();
-                } else {
-                    errorMsg.textContent = (res && res.message) || 'Bağlantı başarısız!';
-                    errorMsg.classList.remove('hidden');
-                }
-            });
-        });
-
-        // High Performance Live System Audio Playback (Web Audio API PCM 24000Hz Mono)
-        let audioCtx = null;
-        let nextAudioStartTime = 0;
-
-        function initAudioContext() {
-            if (!audioCtx) {
-                audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
-            }
-            if (audioCtx.state === 'suspended') {
-                audioCtx.resume();
-            }
-        }
-
-        function playPCMChunk(pcmBuffer) {
-            try {
-                initAudioContext();
-
-                const int16Array = new Int16Array(pcmBuffer);
-                if (int16Array.length === 0) return;
-
-                const length = int16Array.length;
-                const audioBuffer = audioCtx.createBuffer(1, length, 24000);
-                const channelData = audioBuffer.getChannelData(0);
-
-                for (let i = 0; i < length; i++) {
-                    channelData[i] = int16Array[i] / 32768.0;
-                }
-
-                const source = audioCtx.createBufferSource();
-                source.buffer = audioBuffer;
-                source.connect(audioCtx.destination);
-
-                const currentTime = audioCtx.currentTime;
-                if (nextAudioStartTime < currentTime) {
-                    nextAudioStartTime = currentTime;
-                }
-                source.start(nextAudioStartTime);
-                nextAudioStartTime += audioBuffer.duration;
-            } catch (e) {
-                console.error("Audio Playback Error:", e);
-            }
-        }
-
-        // Resume AudioContext on any click/touch
-        window.addEventListener('touchstart', initAudioContext, { passive: true });
-        window.addEventListener('click', initAudioContext, { passive: true });
-
-        socket.on('host_disconnected', () => {
-            alert('Bilgisayar bağlantısı koptu!');
-            window.location.reload();
-        });
-
-        btnDisconnect.addEventListener('click', () => window.location.reload());
-
-        btnFullscreen.addEventListener('click', () => {
-            if (!document.fullscreenElement) {
-                viewerContainer.requestFullscreen().catch(() => {});
-            } else {
-                document.exitFullscreen().catch(() => {});
-            }
-        });
-
-        function sendRemoteInput(evt) {
-            if (isViewOnly) return;
-            if (inputDc && inputDc.readyState === 'open') {
-                inputDc.send(JSON.stringify(evt));
-            } else {
-                socket.emit('remote_input', evt);
-            }
-        }
-
-        // Coordinate calculation for Touch & Mouse
-        function getCoords(e) {
-            const rect = remoteScreen.getBoundingClientRect();
-            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-
-            return {
-                x: Math.round((clientX - rect.left) * (remoteResolution.width / rect.width)),
-                y: Math.round((clientY - rect.top) * (remoteResolution.height / rect.height))
-            };
-        }
-
-        function getButton(e) {
-            return e.button === 1 ? 'middle' : e.button === 2 ? 'right' : 'left';
-        }
-
-        // Mouse Events
-        remoteScreen.addEventListener('mousemove', (e) => {
-            const c = getCoords(e);
-            sendRemoteInput({ type: 'mousemove', x: c.x, y: c.y });
-        });
-
-        remoteScreen.addEventListener('mousedown', (e) => {
-            e.preventDefault();
-            const c = getCoords(e);
-            sendRemoteInput({ type: 'mousedown', x: c.x, y: c.y, button: getButton(e) });
-        });
-
-        remoteScreen.addEventListener('mouseup', (e) => {
-            e.preventDefault();
-            const c = getCoords(e);
-            sendRemoteInput({ type: 'mouseup', x: c.x, y: c.y, button: getButton(e) });
-        });
-
-        remoteScreen.addEventListener('contextmenu', (e) => e.preventDefault());
-
-        remoteScreen.addEventListener('wheel', (e) => {
-            e.preventDefault();
-            sendRemoteInput({ type: 'scroll', deltaY: e.deltaY < 0 ? 1 : -1 });
-        }, { passive: false });
-
-        // Touch Support for Mobile Browsers
-        remoteScreen.addEventListener('touchstart', (e) => {
-            e.preventDefault();
-            const c = getCoords(e);
-            sendRemoteInput({ type: 'mousemove', x: c.x, y: c.y });
-            sendRemoteInput({ type: 'mousedown', x: c.x, y: c.y, button: 'left' });
-        }, { passive: false });
-
-        remoteScreen.addEventListener('touchend', (e) => {
-            e.preventDefault();
-            if (e.changedTouches && e.changedTouches[0]) {
-                const rect = remoteScreen.getBoundingClientRect();
-                const x = Math.round((e.changedTouches[0].clientX - rect.left) * (remoteResolution.width / rect.width));
-                const y = Math.round((e.changedTouches[0].clientY - rect.top) * (remoteResolution.height / rect.height));
-                sendRemoteInput({ type: 'mouseup', x: x, y: y, button: 'left' });
-            }
-        }, { passive: false });
-
-        // Keyboard events
-        window.addEventListener('keydown', (e) => {
-            if (viewerContainer.classList.contains('hidden')) return;
-            if (['Tab', 'Alt', 'Control', 'Meta', 'F5'].includes(e.key)) e.preventDefault();
-            sendRemoteInput({ type: 'keydown', key: e.key, code: e.code });
-        });
-
-        window.addEventListener('keyup', (e) => {
-            if (viewerContainer.classList.contains('hidden')) return;
-            sendRemoteInput({ type: 'keyup', key: e.key, code: e.code });
-        });
-    </script>
+    </main>
 </body>
 </html>

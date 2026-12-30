@@ -1,0 +1,1124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>WebRTC Remote Desktop — P2P screen sharing with a signaling relay</title>
+<meta name="description" content="A Node.js Socket.IO signaling relay with a browser host and browser viewer: JPEG frames, 24 kHz PCM audio and input events travel over WebRTC data channels." />
+<meta name="theme-color" content="#060b14" />
+<meta name="author" content="Muhammer Taşçı" />
+<meta name="robots" content="index,follow,max-image-preview:large" />
+<link rel="canonical" href="https://muhammertasci11.github.io/webrtc-remote-desktop-signaling/" />
+<link rel="me" href="https://github.com/muhammertasci11" />
+<link rel="icon" type="image/png" href="icon.png" />
+<link rel="apple-touch-icon" href="icon.png" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="WebRTC Remote Desktop" />
+<meta property="og:url" content="https://muhammertasci11.github.io/webrtc-remote-desktop-signaling/" />
+<meta property="og:title" content="WebRTC Remote Desktop — your screen, straight to the other browser" />
+<meta property="og:description" content="Socket.IO carries the handshake; JPEG frames, PCM audio and input events travel peer to peer over WebRTC data channels. Browser host + viewer included." />
+<meta property="og:image" content="https://muhammertasci11.github.io/webrtc-remote-desktop-signaling/og.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="WebRTC Remote Desktop — HOST and VIEWER nodes joined by a peer-to-peer data channel, with a Socket.IO signaling relay above." />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="WebRTC Remote Desktop — P2P screen sharing from the browser" />
+<meta name="twitter:description" content="Node relay + browser host + browser viewer. JPEG frames, PCM audio and input events over WebRTC data channels; no media server." />
+<meta name="twitter:image" content="https://muhammertasci11.github.io/webrtc-remote-desktop-signaling/og.png" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://muhammertasci11.github.io/webrtc-remote-desktop-signaling/#website",
+      "url": "https://muhammertasci11.github.io/webrtc-remote-desktop-signaling/",
+      "name": "WebRTC Remote Desktop",
+      "description": "A Socket.IO signaling relay with a browser host and viewer for peer-to-peer screen sharing over WebRTC data channels.",
+      "inLanguage": ["en", "tr"],
+      "author": { "@id": "https://muhammertasci11.github.io/#person" }
+    },
+    {
+      "@type": "SoftwareSourceCode",
+      "name": "webrtc-remote-desktop-signaling",
+      "url": "https://muhammertasci11.github.io/webrtc-remote-desktop-signaling/",
+      "codeRepository": "https://github.com/muhammertasci11/webrtc-remote-desktop-signaling",
+      "programmingLanguage": ["JavaScript", "HTML", "CSS"],
+      "runtimePlatform": "Node.js 18+",
+      "license": "https://github.com/muhammertasci11/webrtc-remote-desktop-signaling/blob/master/LICENSE",
+      "description": "Express and Socket.IO relay for WebRTC signaling, plus a browser host that streams JPEG frames and PCM audio over data channels and a browser viewer that renders them and sends input events back.",
+      "author": { "@id": "https://muhammertasci11.github.io/#person" }
+    },
+    {
+      "@type": "Person",
+      "@id": "https://muhammertasci11.github.io/#person",
+      "name": "Muhammer Taşçı",
+      "url": "https://muhammertasci11.github.io/",
+      "sameAs": ["https://github.com/muhammertasci11"]
+    }
+  ]
+}
+</script>
+<style>
+:root{
+  --ink:#060b14; --ink-2:#081120; --panel:#0c1728; --panel-2:#102036; --panel-3:#142844;
+  --line:rgba(139,184,255,.13); --line-2:rgba(139,184,255,.26);
+  --text:#e9f1fb; --body:#b3c2d8; --muted:#90a5c2; --dim:#7186a3;
+  --amber:#f6b73c; --amber-2:#ffd479; --amber-bg:rgba(246,183,60,.10);
+  --sky:#8bb8ff; --blue:#3b82f6; --blue-2:#60a5fa; --mint:#3ddbb0; --red:#fb7185;
+  --mono:ui-monospace,"Cascadia Mono","Cascadia Code",Consolas,"Liberation Mono",monospace;
+  --sans:"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  --r:14px; --wrap:1160px;
+  --shadow:0 30px 80px -30px rgba(0,0,0,.75);
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:86px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--ink);color:var(--text);font:16px/1.68 var(--sans);overflow-x:hidden;-webkit-font-smoothing:antialiased}
+img{max-width:100%;display:block}
+a{color:var(--sky);text-decoration:none}
+a:hover{color:#fff}
+button{font:inherit;color:inherit}
+code,pre,.mono{font-family:var(--mono)}
+p code,li code,td code{font-size:.88em;color:#cfe1ff;background:rgba(139,184,255,.09);border:1px solid rgba(139,184,255,.14);border-radius:5px;padding:1px 5px}
+:focus-visible{outline:2px solid var(--amber-2);outline-offset:3px;border-radius:6px}
+.skip{position:absolute;left:8px;top:-64px;z-index:200;background:var(--amber-2);color:#1a1204;padding:10px 16px;border-radius:9px;font-weight:700}
+.skip:focus{top:8px}
+.wrap{width:min(var(--wrap),calc(100% - 44px));margin-inline:auto}
+.hidden{display:none !important}
+
+/* blueprint backdrop */
+.aura{position:fixed;inset:0;z-index:-2;pointer-events:none;
+  background:
+    radial-gradient(52% 40% at 8% -6%,rgba(59,130,246,.24),transparent 64%),
+    radial-gradient(44% 34% at 98% 12%,rgba(246,183,60,.09),transparent 62%),
+    radial-gradient(58% 44% at 74% 104%,rgba(61,219,176,.08),transparent 65%),
+    var(--ink);}
+.aura::after{content:"";position:absolute;inset:0;opacity:.6;
+  background-image:linear-gradient(rgba(139,184,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(139,184,255,.045) 1px,transparent 1px);
+  background-size:52px 52px;
+  -webkit-mask-image:radial-gradient(86% 62% at 42% 0%,#000 12%,transparent 82%);
+  mask-image:radial-gradient(86% 62% at 42% 0%,#000 12%,transparent 82%);}
+
+/* top bar */
+.top{position:sticky;top:0;z-index:60;background:rgba(6,11,20,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.top .in{display:flex;align-items:center;gap:20px;height:64px}
+.brand{display:flex;align-items:center;gap:10px;color:var(--text);font-weight:700;letter-spacing:-.01em;font-size:.98rem}
+.brand:hover{color:#fff}
+.brand .mark{width:34px;height:34px;flex:none;border-radius:9px;display:grid;place-items:center;background:linear-gradient(155deg,#14294a,#0a1528);border:1px solid rgba(139,184,255,.32);color:var(--sky)}
+.brand .mark svg{width:19px;height:19px}
+.brand .ver{font:700 .64rem/1 var(--mono);letter-spacing:.08em;color:var(--amber-2);border:1px solid rgba(246,183,60,.38);background:var(--amber-bg);padding:4px 6px;border-radius:5px;margin-left:2px}
+.nav{display:flex;align-items:center;gap:24px;margin-left:auto}
+.nav a{color:var(--muted);font-size:.9rem;font-weight:600}
+.nav a:hover{color:#fff}
+.top-actions{display:flex;align-items:center;gap:10px;margin-left:8px}
+.seg{display:inline-flex;border:1px solid var(--line-2);border-radius:9px;overflow:hidden;background:rgba(12,23,40,.7)}
+.seg button{border:0;background:transparent;padding:6px 10px;font:700 .74rem/1 var(--mono);color:var(--muted);cursor:pointer;letter-spacing:.05em}
+.seg button[aria-pressed="true"]{background:var(--amber);color:#1a1204}
+.gh{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line-2);border-radius:9px;padding:7px 12px;color:var(--text);font-weight:700;font-size:.84rem;background:rgba(12,23,40,.7)}
+.gh:hover{border-color:var(--amber);color:#fff}
+.gh svg{width:16px;height:16px;fill:currentColor}
+
+/* hero */
+.hero{padding:66px 0 0;position:relative}
+.hero-grid{display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,.94fr);gap:50px;align-items:center}
+.hero-grid>*{min-width:0}
+.kick{display:inline-flex;align-items:center;gap:9px;font:700 .72rem/1.2 var(--mono);letter-spacing:.11em;text-transform:uppercase;color:var(--sky);border:1px solid rgba(139,184,255,.3);background:rgba(59,130,246,.08);padding:8px 12px;border-radius:7px}
+.kick i{width:7px;height:7px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 4px rgba(61,219,176,.15);display:block;flex:none}
+h1{font:800 clamp(2.35rem,4.9vw,3.95rem)/1.03 var(--sans);letter-spacing:-.035em;margin:22px 0 18px;text-wrap:balance}
+h1 .hl{color:var(--amber);background:linear-gradient(transparent 66%,rgba(246,183,60,.2) 0);padding:0 .04em}
+.lead{font-size:1.08rem;color:var(--body);max-width:58ch;margin:0 0 26px}
+.cta{display:flex;flex-wrap:wrap;gap:11px;margin-bottom:14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 19px;border-radius:10px;font:700 .9rem/1.1 var(--sans);border:1px solid transparent;cursor:pointer;transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease,background .15s ease}
+.btn:hover{transform:translateY(-1px)}
+.btn-p{background:var(--amber);color:#1a1204;box-shadow:0 12px 34px -12px rgba(246,183,60,.55)}
+.btn-p:hover{background:var(--amber-2);color:#1a1204}
+.btn-g{background:rgba(12,23,40,.72);border-color:var(--line-2);color:var(--text)}
+.btn-g:hover{border-color:var(--sky);color:#fff}
+.note{font-size:.83rem;color:var(--dim);margin:0;max-width:56ch}
+.note code{font-size:.9em;color:var(--muted);background:transparent;border:0;padding:0}
+
+.facts{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;margin-top:46px}
+.facts div{background:rgba(10,20,36,.9);padding:17px 20px}
+.facts b{display:block;font:800 1.55rem/1.1 var(--mono);letter-spacing:-.02em;color:var(--text)}
+.facts b em{font-style:normal;color:var(--amber)}
+.facts span{display:block;margin-top:5px;font-size:.8rem;color:var(--muted);letter-spacing:.01em}
+
+/* schematic sheet */
+.sheet{background:linear-gradient(180deg,rgba(15,30,52,.94),rgba(8,17,32,.96));border:1px solid var(--line-2);border-radius:18px;box-shadow:var(--shadow),inset 0 1px 0 rgba(255,255,255,.05);overflow:hidden;position:relative}
+.sheet::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(60% 50% at 50% 0%,rgba(59,130,246,.15),transparent 70%)}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);font:700 .72rem/1 var(--mono);letter-spacing:.07em;color:var(--muted);position:relative}
+.sheet-head .dots{display:flex;gap:5px;margin-right:4px}
+.sheet-head .dots i{width:8px;height:8px;border-radius:50%;background:#25364f;display:block}
+.sheet-head .left{display:flex;align-items:center;gap:9px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sheet-badge{display:inline-flex;align-items:center;gap:6px;color:var(--mint);font-size:.66rem;letter-spacing:.08em;border:1px solid rgba(61,219,176,.32);background:rgba(61,219,176,.08);padding:4px 8px;border-radius:999px;flex:none}
+.sheet-badge i{width:6px;height:6px;border-radius:50%;background:var(--mint);animation:blink 2.2s ease-in-out infinite}
+.sheet svg.topo{display:block;width:100%;height:auto;position:relative}
+.sheet svg text{font-family:var(--mono);letter-spacing:.04em}
+.flowline{stroke-dasharray:7 8;animation:dash 1.4s linear infinite}
+.flowline.rev{animation-direction:reverse}
+.pulse{animation:blink 2.2s ease-in-out infinite}
+.sheet-log{list-style:none;margin:0;padding:12px 16px 14px;border-top:1px solid var(--line);display:grid;gap:6px;font:600 .76rem/1.3 var(--mono);color:var(--muted);background:rgba(4,9,17,.45)}
+.sheet-log li{display:flex;align-items:center;gap:9px}
+.sheet-log li b{color:var(--mint);font-weight:700;flex:none}
+.sheet-log li span{color:var(--dim)}
+.sheet-foot{display:flex;flex-wrap:wrap;gap:8px 16px;padding:0 16px 14px;font:600 .68rem/1.3 var(--mono);color:var(--dim);background:rgba(4,9,17,.45)}
+.sheet-foot i{display:inline-block;width:16px;height:0;border-top:2px dashed var(--amber);vertical-align:middle;margin-right:6px}
+.sheet-foot i.solid{border-top:2px solid var(--sky)}
+
+/* sections */
+section{padding:78px 0 0}
+.sec-head{max-width:740px;margin-bottom:34px}
+.sec-head .eyebrow{font:700 .72rem/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--amber);margin:0 0 12px;display:flex;align-items:center;gap:9px}
+.sec-head .eyebrow::before{content:"";width:22px;height:1px;background:var(--amber);display:block}
+h2{font:800 clamp(1.7rem,3.3vw,2.45rem)/1.12 var(--sans);letter-spacing:-.03em;margin:0 0 12px;text-wrap:balance}
+.sec-head p{color:var(--body);margin:0;font-size:1rem;max-width:66ch}
+
+/* demo window */
+.demo{padding-top:44px}
+.window{border-radius:18px;border:1px solid var(--line-2);background:#081120;overflow:hidden;box-shadow:var(--shadow)}
+.window .bar{display:flex;align-items:center;gap:12px;padding:11px 16px;background:#0d1b30;border-bottom:1px solid var(--line);font:600 .76rem/1 var(--mono);color:var(--muted)}
+.window .bar .dots{display:flex;gap:6px}
+.window .bar .dots i{width:9px;height:9px;border-radius:50%;background:#293b55;display:block}
+.window .bar .dots i:first-child{background:#f87171;opacity:.75}
+.window .bar .dots i:nth-child(2){background:var(--amber);opacity:.75}
+.window .bar .dots i:nth-child(3){background:var(--mint);opacity:.75}
+.window .bar .url{margin-left:4px;color:#cfe0f7;background:rgba(4,9,17,.6);border:1px solid var(--line);border-radius:7px;padding:6px 10px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.window .bar .rec{margin-left:auto;display:inline-flex;align-items:center;gap:7px;color:var(--amber-2);font-size:.68rem;letter-spacing:.08em;flex:none}
+.window .bar .rec i{width:7px;height:7px;border-radius:50%;background:var(--amber);animation:blink 2s ease-in-out infinite}
+.window .bar + img{width:100%;height:auto;background:#040910}
+.demo-cap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:20px;padding:18px 22px 20px;border-top:1px solid var(--line);background:rgba(10,20,36,.7)}
+.demo-cap strong{font-size:.95rem;color:var(--text)}
+.demo-cap p{margin:0;color:var(--muted);font-size:.9rem}
+.demo-cap code{font-size:.86em}
+
+/* flow */
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+.step{background:linear-gradient(180deg,rgba(15,29,50,.86),rgba(10,19,34,.88));border:1px solid var(--line);border-radius:var(--r);padding:20px 18px 18px;position:relative}
+.step .num{font:800 .74rem/1 var(--mono);letter-spacing:.08em;color:var(--amber);border:1px solid rgba(246,183,60,.35);background:var(--amber-bg);padding:5px 7px;border-radius:6px;display:inline-block;margin-bottom:13px}
+.step h3{margin:0 0 8px;font-size:1.04rem;letter-spacing:-.01em}
+.step p{margin:0;color:var(--muted);font-size:.89rem;line-height:1.6}
+.flow-grid{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:18px;align-items:stretch}
+.panel{background:linear-gradient(180deg,rgba(14,27,47,.9),rgba(9,18,32,.92));border:1px solid var(--line);border-radius:var(--r);padding:20px 22px}
+.panel h3{margin:0 0 12px;font-size:.98rem}
+.panel.term{padding:0;overflow:hidden}
+.panel.term .thead{display:flex;align-items:center;justify-content:space-between;padding:11px 16px;border-bottom:1px solid var(--line);font:700 .72rem/1 var(--mono);letter-spacing:.08em;color:var(--muted);background:rgba(13,27,48,.8)}
+.panel.term pre{margin:0;padding:18px 18px 20px;overflow-x:auto;font-size:.78rem;line-height:1.62;color:#c7d8f0;background:rgba(4,9,17,.55);tab-size:2}
+.panel.term pre b{color:var(--amber-2);font-weight:600}
+.panel.term pre em{color:var(--mint);font-style:normal}
+.secret-list{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.secret-list li{position:relative;padding-left:22px;color:var(--muted);font-size:.9rem;line-height:1.6}
+.secret-list li::before{content:"";position:absolute;left:2px;top:.55em;width:7px;height:7px;border-radius:2px;background:var(--sky);transform:rotate(45deg)}
+.secret-list b{color:var(--text);font-weight:600}
+
+/* channels */
+.ch-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.ch{background:linear-gradient(180deg,rgba(15,29,51,.9),rgba(9,18,33,.92));border:1px solid var(--line);border-radius:var(--r);padding:20px 20px 18px;position:relative;overflow:hidden}
+.ch::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent,var(--sky))}
+.ch.v{--accent:#60a5fa}.ch.a{--accent:#3ddbb0}.ch.i{--accent:#f6b73c}
+.ch-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:4px}
+.ch-name{font:800 1.12rem/1.2 var(--mono);color:var(--accent)}
+.ch-tag{font:700 .65rem/1 var(--mono);letter-spacing:.07em;color:var(--muted);border:1px solid var(--line-2);border-radius:999px;padding:4px 8px;white-space:nowrap}
+.ch-sub{margin:0 0 14px;color:var(--body);font-size:.9rem}
+.ch ul{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:8px}
+.ch li{position:relative;padding-left:16px;color:var(--muted);font-size:.86rem;line-height:1.5}
+.ch li::before{content:"";position:absolute;left:1px;top:.62em;width:5px;height:5px;border-radius:50%;background:var(--accent);opacity:.8}
+.ch pre{margin:0;padding:10px 12px;border-radius:8px;background:rgba(4,9,17,.62);border:1px solid var(--line);font-size:.73rem;line-height:1.55;color:#bfd3ee;overflow-x:auto}
+
+/* protocol */
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:rgba(9,18,32,.82)}
+table{border-collapse:collapse;width:100%;min-width:720px;font-size:.88rem}
+th{font:700 .69rem/1.2 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--dim);text-align:left;padding:13px 16px;background:rgba(14,28,50,.85);border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:12px 16px;border-bottom:1px solid rgba(139,184,255,.08);color:var(--muted);vertical-align:top}
+tr:last-child td{border-bottom:0}
+td.ev{font:700 .8rem/1.4 var(--mono);color:var(--amber-2);white-space:nowrap}
+td.dir{font:600 .76rem/1.4 var(--mono);color:var(--sky);white-space:nowrap}
+tr:hover td{background:rgba(59,130,246,.045)}
+.proto-note{margin:12px 0 0;color:var(--dim);font-size:.85rem}
+.proto-note code{font-size:.88em}
+
+/* screenshots */
+.gal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.gal .shot{margin:0;border:1px solid var(--line);border-radius:var(--r);background:#081120;overflow:hidden;box-shadow:0 18px 44px -26px rgba(0,0,0,.7)}
+.gal .shot.wide{grid-column:1 / -1}
+.gal .shot button{display:block;width:100%;padding:0;border:0;background:#040910;cursor:zoom-in;position:relative}
+.gal .shot img{width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;object-position:top center;transition:transform .3s ease,filter .3s ease}
+.gal .shot.wide img{aspect-ratio:16/8.4}
+.gal .shot.tall img{aspect-ratio:auto;height:430px;object-fit:contain;background:radial-gradient(70% 60% at 50% 30%,#0e1c33,#050a13)}
+.gal .shot button:hover img{transform:scale(1.012);filter:brightness(1.06)}
+.gal figcaption{padding:11px 14px 12px;font-size:.82rem;line-height:1.45;color:var(--muted);border-top:1px solid var(--line);background:rgba(10,20,36,.72)}
+.gal figcaption b{color:var(--text);font-weight:600}
+
+dialog#lb{width:min(1180px,calc(100% - 28px));max-height:calc(100vh - 28px);border:1px solid var(--line-2);border-radius:16px;padding:0;background:#07101f;color:var(--text);box-shadow:0 40px 120px rgba(0,0,0,.8)}
+dialog#lb::backdrop{background:rgba(2,6,12,.84);backdrop-filter:blur(5px)}
+.lb-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;border-bottom:1px solid var(--line);font:600 .76rem/1 var(--mono);color:var(--muted)}
+.lb-btns{display:flex;gap:6px}
+.lb-btn{border:1px solid var(--line-2);background:rgba(14,28,50,.8);color:var(--text);border-radius:8px;min-width:34px;height:32px;padding:0 10px;font:700 .8rem/1 var(--mono);cursor:pointer}
+.lb-btn:hover{border-color:var(--amber);color:#fff}
+.lb-body{display:grid;place-items:center;background:#040910;padding:10px;max-height:72vh;overflow:auto}
+.lb-body img{max-width:100%;max-height:70vh;width:auto;height:auto;border-radius:8px}
+.lb-cap{padding:12px 16px 14px;color:var(--body);font-size:.9rem;line-height:1.5}
+
+/* start & limits */
+.start-grid{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,.98fr);gap:18px;align-items:start}
+.quick-panel{padding:0;overflow:hidden}
+.quick-panel .qhead{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 18px;border-bottom:1px solid var(--line);background:rgba(13,27,48,.8)}
+.quick-panel .qhead h3{margin:0;font-size:.95rem}
+.copy-btn{border:1px solid var(--line-2);background:rgba(8,17,32,.8);color:var(--text);border-radius:8px;padding:7px 11px;font:700 .72rem/1 var(--mono);letter-spacing:.03em;cursor:pointer;white-space:nowrap}
+.copy-btn:hover{border-color:var(--amber);color:#fff}
+.copy-btn.copied{border-color:rgba(61,219,176,.5);color:var(--mint)}
+.quick-panel pre{margin:0;padding:16px 18px;background:rgba(4,9,17,.6);font-size:.8rem;line-height:1.7;color:#cfe0f7;overflow-x:auto}
+.quick-panel pre .c{color:var(--dim)}
+.quick-panel pre .g{color:var(--mint)}
+.quick-steps{list-style:none;margin:0;padding:16px 18px 18px;display:grid;gap:10px;border-top:1px solid var(--line)}
+.quick-steps li{display:grid;grid-template-columns:24px 1fr;gap:10px;color:var(--muted);font-size:.89rem;line-height:1.55}
+.quick-steps li b{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;font:700 .7rem/1 var(--mono);color:var(--amber-2);background:var(--amber-bg);border:1px solid rgba(246,183,60,.32)}
+.quick-steps code{font-size:.86em}
+.deploy-panel h3{margin:0 0 10px;font-size:1.02rem}
+.deploy-panel p{margin:0 0 12px;color:var(--muted);font-size:.9rem}
+.deploy-panel p code{font-size:.87em}
+.deploy-list{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:8px}
+.deploy-list li{position:relative;padding-left:18px;color:var(--muted);font-size:.88rem;line-height:1.55}
+.deploy-list li::before{content:"";position:absolute;left:2px;top:.6em;width:6px;height:6px;border-radius:50%;background:var(--amber)}
+.deploy-list code{font-size:.87em}
+.env{width:100%;min-width:0;font-size:.8rem;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:rgba(4,9,17,.45)}
+.env th{padding:9px 11px;font-size:.64rem}
+.env td{padding:8px 11px;border-bottom:1px solid rgba(139,184,255,.07)}
+.env td:first-child{font:700 .76rem/1.4 var(--mono);color:var(--sky);white-space:nowrap}
+.env td:nth-child(2){font:600 .74rem/1.4 var(--mono);color:var(--amber-2);white-space:nowrap}
+.limits{margin-top:20px;border:1px solid var(--line);border-radius:var(--r);background:linear-gradient(180deg,rgba(16,29,50,.72),rgba(8,16,29,.8));padding:24px 24px 22px}
+.limits-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 20px;margin-bottom:16px}
+.limits-head h2{font-size:clamp(1.3rem,2.4vw,1.75rem);margin:0}
+.limits-head span{font:700 .7rem/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--amber)}
+.limits-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:11px;overflow:hidden}
+.limits-grid article{background:#0a1526;padding:16px 16px 15px}
+.limits-grid h3{margin:0 0 6px;font-size:.9rem;font-weight:700;color:var(--text);display:flex;gap:8px;align-items:flex-start}
+.limits-grid h3::before{content:"!";flex:none;width:17px;height:17px;border-radius:5px;display:grid;place-items:center;font:800 .66rem/1 var(--mono);color:#1a1204;background:var(--amber);margin-top:1px}
+.limits-grid p{margin:0;color:var(--muted);font-size:.83rem;line-height:1.56}
+.limits-note{margin:14px 0 0;color:var(--dim);font-size:.82rem}
+
+/* footer */
+footer{margin-top:80px;border-top:1px solid var(--line);background:rgba(4,9,17,.72)}
+.foot-grid{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,.6fr));gap:26px;padding:36px 0 28px}
+.foot-brand{display:flex;align-items:center;gap:9px;font-weight:700;margin-bottom:9px}
+.foot-brand .mark{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:#0f213b;border:1px solid var(--line-2);color:var(--sky)}
+.foot-brand .mark svg{width:16px;height:16px}
+.foot-grid p{margin:0;color:var(--muted);font-size:.86rem;max-width:42ch}
+.foot-col h4{margin:0 0 10px;font:700 .68rem/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.foot-col a{display:block;color:var(--muted);font-size:.86rem;padding:3px 0}
+.foot-col a:hover{color:#fff}
+.foot-bot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 20px;padding:14px 0 20px;border-top:1px solid var(--line);color:var(--dim);font-size:.8rem}
+.foot-bot.mono{font-family:var(--mono);font-size:.72rem;letter-spacing:.01em}
+
+@keyframes dash{to{stroke-dashoffset:-30}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.38}}
+
+/* responsive */
+@media (max-width:1040px){
+  .nav{gap:16px}
+  .nav a{font-size:.86rem}
+  .hero-grid{gap:32px}
+}
+@media (max-width:900px){
+  .nav{display:none}
+  .top-actions{margin-left:auto}
+  .hero{padding-top:40px}
+  .hero-grid{grid-template-columns:minmax(0,1fr);gap:30px}
+  .sheet{max-width:620px}
+  .steps{grid-template-columns:repeat(2,1fr)}
+  .flow-grid,.start-grid{grid-template-columns:minmax(0,1fr)}
+  .ch-grid{grid-template-columns:minmax(0,1fr)}
+  .limits-grid{grid-template-columns:repeat(2,1fr)}
+  .foot-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .foot-grid>div:first-child{grid-column:1/-1}
+}
+@media (max-width:640px){
+  .wrap{width:calc(100% - 28px)}
+  section{padding-top:58px}
+  .brand .ver{display:none}
+  .brand{font-size:.9rem}
+  .gh span{display:none}
+  .gh{padding:7px 9px}
+  .facts{grid-template-columns:repeat(2,1fr);margin-top:32px}
+  .facts div{padding:14px 15px}
+  .facts b{font-size:1.32rem}
+  .demo-cap{grid-template-columns:minmax(0,1fr);gap:6px;padding:14px 16px 16px}
+  .window .bar{padding:10px 12px}
+  .window .bar .rec{display:none}
+  .steps{grid-template-columns:minmax(0,1fr)}
+  .gal{grid-template-columns:minmax(0,1fr)}
+  .gal .shot.wide{grid-column:auto}
+  .gal .shot.tall img{height:390px}
+  .limits{padding:18px 14px 14px}
+  .limits-grid{grid-template-columns:minmax(0,1fr)}
+  .foot-grid{grid-template-columns:minmax(0,1fr);gap:20px;padding-top:28px}
+  .panel{padding:16px}
+  .demo{padding-top:30px}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important}
+  .flowline{stroke-dasharray:2 9}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main" data-t="skip">Skip to content</a>
+<div class="aura" aria-hidden="true"></div>
+
+<header class="top">
+  <div class="wrap in">
+    <a class="brand" href="#top" aria-label="WebRTC Remote Desktop — top">
+      <span class="mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.5" width="19" height="13" rx="2.5"></rect><path d="M8 20.5h8M12 16.5v4"></path><path d="M7.5 8.5l2.5 2-2.5 2M12.5 12.5h4"></path></svg>
+      </span>
+      <span>WebRTC Remote Desktop</span>
+      <span class="ver">relay</span>
+    </a>
+    <nav class="nav" data-t-aria="nav.aria" aria-label="Page sections">
+      <a href="#flow" data-t="nav.flow">How it works</a>
+      <a href="#channels" data-t="nav.channels">Channels</a>
+      <a href="#protocol" data-t="nav.protocol">Protocol</a>
+      <a href="#screens" data-t="nav.screens">Screens</a>
+      <a href="#start" data-t="nav.start">Run it</a>
+    </nav>
+    <div class="top-actions">
+      <div class="seg" role="group" data-t-aria="nav.lang" aria-label="Language">
+        <button type="button" data-lang="en" aria-pressed="true">EN</button>
+        <button type="button" data-lang="tr" aria-pressed="false">TR</button>
+      </div>
+      <a class="gh" href="https://github.com/muhammertasci11/webrtc-remote-desktop-signaling" data-t-aria="nav.repo" aria-label="Repository on GitHub">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"></path></svg>
+        <span>GitHub</span>
+      </a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero" id="top">
+    <div class="wrap hero-grid">
+      <div class="intro">
+        <span class="kick"><i aria-hidden="true"></i><span data-t="hero.kicker">WebRTC P2P screen sharing · Socket.IO signaling</span></span>
+        <h1 data-t="hero.h1">Your screen, <span class="hl">straight</span> to the other browser.</h1>
+        <p class="lead" data-t="hero.lead">A browser host captures a screen or tab and writes JPEG frames, 24 kHz PCM audio and input events onto WebRTC data channels. The viewer joins from the same page with a session code and PIN. The Node relay only carries the SDP and ICE handshake.</p>
+        <div class="cta">
+          <a class="btn btn-p" href="https://github.com/muhammertasci11/webrtc-remote-desktop-signaling" data-t="hero.cta1">Open the repository ↗</a>
+          <a class="btn btn-g" href="#flow" data-t="hero.cta2">See how it works ↓</a>
+        </div>
+        <p class="note" data-t="hero.note">No relay is hosted for this repository. This GitHub Pages site is static documentation; run <code>npm start</code> locally or deploy the Node service yourself.</p>
+      </div>
+
+      <aside class="sheet" data-t-aria="sheet.aria" aria-label="Session topology diagram">
+        <div class="sheet-head">
+          <span class="left"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span> SESSION · ATLAS-PC</span>
+          <span class="sheet-badge"><i aria-hidden="true"></i><span data-t="sheet.badge">demo topology</span></span>
+        </div>
+        <svg class="topo" viewBox="0 0 560 336" role="img" data-t-aria="sheet.svgAria" aria-label="Host and viewer connect through a Socket.IO signaling relay for the handshake, then exchange data directly over WebRTC data channels.">
+          <defs>
+            <pattern id="g" width="28" height="28" patternUnits="userSpaceOnUse">
+              <path d="M28 0H0V28" fill="none" stroke="rgba(139,184,255,.08)" stroke-width="1"></path>
+            </pattern>
+            <linearGradient id="box" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#132a49"></stop>
+              <stop offset="1" stop-color="#0b192e"></stop>
+            </linearGradient>
+          </defs>
+          <rect width="560" height="336" fill="url(#g)"></rect>
+
+          <!-- signaling relay -->
+          <rect x="198" y="16" width="164" height="52" rx="12" fill="#141d2b" stroke="rgba(246,183,60,.55)" stroke-width="1.4"></rect>
+          <circle cx="220" cy="42" r="4.5" fill="#f6b73c"></circle>
+          <text x="234" y="39" fill="#ffd479" font-size="11.5" font-weight="700">SIGNAL RELAY</text>
+          <text x="234" y="54" fill="#90a5c2" font-size="9.5">Socket.IO · in-memory</text>
+
+          <!-- handshake paths -->
+          <path class="flowline" d="M92 128 C 94 82, 142 52, 198 44" fill="none" stroke="#f6b73c" stroke-width="1.7" opacity=".85"></path>
+          <path class="flowline rev" d="M362 44 C 420 52, 466 82, 468 128" fill="none" stroke="#f6b73c" stroke-width="1.7" opacity=".85"></path>
+          <rect x="24" y="58" width="108" height="20" rx="5" fill="#0a1322" stroke="rgba(246,183,60,.22)"></rect>
+          <text x="34" y="72" fill="#d9b36a" font-size="9.5">register_host</text>
+          <rect x="408" y="74" width="126" height="20" rx="5" fill="#0a1322" stroke="rgba(246,183,60,.22)"></rect>
+          <text x="418" y="88" fill="#d9b36a" font-size="9.5">join_session</text>
+
+          <!-- host box -->
+          <rect x="18" y="128" width="150" height="92" rx="13" fill="url(#box)" stroke="rgba(96,165,250,.6)" stroke-width="1.5"></rect>
+          <rect x="34" y="145" width="26" height="18" rx="3" fill="none" stroke="#8bb8ff" stroke-width="1.8"></rect>
+          <path d="M43 170h8M47 163v7" fill="none" stroke="#8bb8ff" stroke-width="1.8" stroke-linecap="round"></path>
+          <text x="70" y="153" fill="#e9f1fb" font-size="14" font-weight="700">HOST</text>
+          <text x="70" y="168" fill="#90a5c2" font-size="9.5">getDisplayMedia</text>
+          <text x="34" y="196" fill="#8bb8ff" font-size="9.5">canvas → JPEG</text>
+          <text x="34" y="209" fill="#8bb8ff" font-size="9.5">AudioWorklet → PCM</text>
+          <circle class="pulse" cx="152" cy="142" r="4" fill="#3ddbb0"></circle>
+
+          <!-- viewer box -->
+          <rect x="392" y="128" width="150" height="92" rx="13" fill="url(#box)" stroke="rgba(61,219,176,.55)" stroke-width="1.5"></rect>
+          <rect x="408" y="145" width="26" height="18" rx="3" fill="none" stroke="#3ddbb0" stroke-width="1.8"></rect>
+          <path d="M417 163v7M413 170h8" fill="none" stroke="#3ddbb0" stroke-width="1.8" stroke-linecap="round"></path>
+          <text x="444" y="153" fill="#e9f1fb" font-size="14" font-weight="700">VIEWER</text>
+          <text x="444" y="168" fill="#90a5c2" font-size="9.5">browser tab</text>
+          <text x="408" y="196" fill="#86e7cd" font-size="9.5">img.src → SVG-free</text>
+          <text x="408" y="209" fill="#86e7cd" font-size="9.5">Web Audio playback</text>
+          <circle class="pulse" cx="526" cy="142" r="4" fill="#3ddbb0"></circle>
+
+          <!-- direct data channel -->
+          <path d="M168 180 C 244 288, 316 288, 392 180" fill="none" stroke="rgba(96,165,250,.28)" stroke-width="7" stroke-linecap="round"></path>
+          <path class="flowline" d="M168 180 C 244 288, 316 288, 392 180" fill="none" stroke="#60a5fa" stroke-width="2.4" stroke-linecap="round"></path>
+          <circle class="pulse" cx="280" cy="256" r="4.5" fill="#60a5fa"></circle>
+          <rect x="196" y="284" width="168" height="22" rx="11" fill="#0a1424" stroke="rgba(96,165,250,.35)"></rect>
+          <text x="280" y="299" text-anchor="middle" fill="#b7d2ff" font-size="10" font-weight="700">P2P DATA CHANNELS</text>
+          <text x="176" y="326" text-anchor="middle" fill="#8bb8ff" font-size="10">video</text>
+          <text x="226" y="326" text-anchor="middle" fill="#3ddbb0" font-size="10">audio</text>
+          <text x="272" y="326" text-anchor="middle" fill="#ffd479" font-size="10">input</text>
+          <text x="384" y="326" text-anchor="middle" fill="#7186a3" font-size="9">DTLS · SCTP</text>
+        </svg>
+        <ul class="sheet-log">
+          <li><b>✓</b> register_host <span>· session stored</span></li>
+          <li><b>✓</b> join_session <span>· PIN checked</span></li>
+          <li><b>✓</b> datachannel <span>· video / audio / input open</span></li>
+        </ul>
+        <div class="sheet-foot">
+          <span><i></i><span data-t="sheet.legend1">Socket.IO signaling</span></span>
+          <span><i class="solid"></i><span data-t="sheet.legend2">direct WebRTC data</span></span>
+        </div>
+      </aside>
+    </div>
+
+    <div class="wrap">
+      <div class="facts">
+        <div><b><em>3</em></b><span data-t="facts.f1l">data channels per peer</span></div>
+        <div><b>12 <em>FPS</em></b><span data-t="facts.f2l">JPEG frame target</span></div>
+        <div><b>24 <em>kHz</em></b><span data-t="facts.f3l">mono PCM audio</span></div>
+        <div><b><em>0</em></b><span data-t="facts.f4l">media servers in the path</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="demo" id="demo" aria-labelledby="demo-h">
+    <div class="wrap">
+      <div class="window">
+        <div class="bar">
+          <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="url">http://localhost:3000/ · ATLAS-PC</span>
+          <span class="rec"><i aria-hidden="true"></i><span data-t="demo.rec">RECORDED SESSION</span></span>
+        </div>
+        <img src="shots/demo.gif" width="880" height="495" alt="Recording of the viewer joining session ATLAS-PC, receiving live frames, sending input events, and showing the lost overlay when the host stops." data-t-alt="demo.alt" loading="lazy" decoding="async" />
+        <div class="demo-cap">
+          <strong id="demo-h" data-t="demo.title">A real recording of the runnable app</strong>
+          <p data-t="demo.text">Connect screen, live frames, input events and the host-stopped overlay, captured from two headless Chromium windows on localhost. The host uses the built-in demo source (<code>/host?source=demo</code>) so the recording shows no personal desktop.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="flow">
+    <div class="wrap">
+      <div class="sec-head">
+        <p class="eyebrow" data-t="flow.eyebrow">Session lifecycle</p>
+        <h2 data-t="flow.h2">One Map, four moves, no media server</h2>
+        <p data-t="flow.sub">The relay is a single Express + Socket.IO process. It keeps live sessions in memory, validates joins and forwards signaling messages to the other peer. Everything else happens between the two browsers.</p>
+      </div>
+      <div class="steps">
+        <article class="step">
+          <span class="num">01</span>
+          <h3 data-t="flow.s1t">Host registers</h3>
+          <p data-t="flow.s1d">On <code>/host</code> the browser picks a session id and PIN, requests a display stream with <code>getDisplayMedia</code>, then emits <code>register_host</code> with the encoded resolution. A cancelled capture or a rejected id stays on the setup view.</p>
+        </article>
+        <article class="step">
+          <span class="num">02</span>
+          <h3 data-t="flow.s2t">Viewer joins</h3>
+          <p data-t="flow.s2d">On <code>/</code> the viewer sends the code and PIN with <code>join_session</code>. The relay checks the PIN and lockout, attaches the viewer as the only client of that session and sends <code>client_connected</code> to the host.</p>
+        </article>
+        <article class="step">
+          <span class="num">03</span>
+          <h3 data-t="flow.s3t">Offer, answer, ICE</h3>
+          <p data-t="flow.s3d">The viewer creates the peer connection and three data channels, then sends an SDP offer. Both peers trickle ICE candidates through the relay; candidates that arrive early wait until the remote description is set.</p>
+        </article>
+        <article class="step">
+          <span class="num">04</span>
+          <h3 data-t="flow.s4t">Data channels carry the session</h3>
+          <p data-t="flow.s4d">The host writes JPEG frames and PCM chunks to <code>video</code> and <code>audio</code>. The viewer sends mouse and keyboard events back over <code>input</code>. The relay never sees a frame.</p>
+        </article>
+      </div>
+      <div class="flow-grid">
+        <div class="panel term">
+          <div class="thead"><span data-t="flow.traceTitle">SIGNALING TRACE</span><span>viewer · relay · host</span></div>
+<pre>viewer                        relay                        host
+  │  join_session {id,pin} --&gt;  check PIN / lockout
+  │                              │  client_connected -----&gt;  reset peer
+  │  createDataChannel x3        │
+  │  webrtc_offer ------------&gt;  │ ----------------------&gt;  setRemoteDescription
+  │  &lt;--------------------------  │ &lt;----------------------  webrtc_answer
+  │  &lt;-&gt; webrtc_ice_candidate (both directions, trickled)
+  │
+  └══ <b>video · audio · input</b> ══ <em>direct SCTP over DTLS</em> ══&gt; host</pre>
+        </div>
+        <div class="panel">
+          <h3 data-t="flow.secretTitle">What the relay never sees</h3>
+          <ul class="secret-list">
+            <li data-t="flow.b1"><b>No frames or audio.</b> Screen data uses the data channels only; Socket.IO carries SDP, ICE and the input fallback.</li>
+            <li data-t="flow.b2"><b>No database.</b> Session id, PIN, socket ids, resolution and lockout counters live in one <code>Map</code> and vanish when the process restarts.</li>
+            <li data-t="flow.b3"><b>No PIN in logs.</b> The PIN is compared server-side; console lines contain only the session id and resolution.</li>
+            <li data-t="flow.b4"><b>No lingering sessions.</b> A host disconnect deletes the session and tells the viewer; a viewer disconnect tears the peer down on the host.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="channels">
+    <div class="wrap">
+      <div class="sec-head">
+        <p class="eyebrow" data-t="ch.eyebrow">Data channels</p>
+        <h2 data-t="ch.h2">Three channels, each with one job</h2>
+        <p data-t="ch.sub">The viewer is always the offerer and creates all three channels. Frame and audio limits are constants in <code>public/host.js</code>; the protocol payloads are plain JSON and binary buffers, so a different client can speak the same session.</p>
+      </div>
+      <div class="ch-grid">
+        <article class="ch v">
+          <div class="ch-head"><span class="ch-name">video</span><span class="ch-tag" data-t="ch.vTag">ordered · binary</span></div>
+          <p class="ch-sub" data-t="ch.vSub">Host → viewer. A JPEG copy of the captured screen, paced by a timer and backpressure checks.</p>
+          <ul>
+            <li data-t="ch.v1">Canvas is capped at 1280 px wide with even dimensions</li>
+            <li data-t="ch.v2">JPEG quality 0.62, 12 FPS interval, one encode in flight</li>
+            <li data-t="ch.v3">Frames over 256 KB are dropped before sending</li>
+            <li data-t="ch.v4">Sending pauses while <code>bufferedAmount</code> is over 1 MB</li>
+            <li data-t="ch.v5">Viewer swaps an object URL on an <code>&lt;img&gt;</code> and counts FPS in a 1 s window</li>
+          </ul>
+<pre>ArrayBuffer(JPEG)   // headerless frame</pre>
+        </article>
+        <article class="ch a">
+          <div class="ch-head"><span class="ch-name">audio</span><span class="ch-tag" data-t="ch.aTag">unordered · binary</span></div>
+          <p class="ch-sub" data-t="ch.aSub">Host → viewer. System or tab audio tapped from the captured track, if the browser provides one.</p>
+          <ul>
+            <li data-t="ch.a1">PCM Int16, mono, 24 000 Hz</li>
+            <li data-t="ch.a2">AudioWorklet tap, then linear resample from the device rate</li>
+            <li data-t="ch.a3">Skipped when <code>bufferedAmount</code> passes 512 KB or the device runs below 24 kHz</li>
+            <li data-t="ch.a4">Viewer schedules each chunk back to back with Web Audio at 24 kHz</li>
+          </ul>
+<pre>Int16Array(samples)  // mono, 24000 Hz</pre>
+        </article>
+        <article class="ch i">
+          <div class="ch-head"><span class="ch-name">input</span><span class="ch-tag" data-t="ch.iTag">ordered · JSON</span></div>
+          <p class="ch-sub" data-t="ch.iSub">Viewer → host. Mouse, wheel, touch and keyboard events, scaled to the host resolution.</p>
+          <ul>
+            <li data-t="ch.i1"><code>mousemove</code>, <code>mousedown</code>, <code>mouseup</code>, <code>scroll</code>, <code>keydown</code>, <code>keyup</code></li>
+            <li data-t="ch.i2">Coordinates are mapped from the image box to host pixels</li>
+            <li data-t="ch.i3">While the channel negotiates, events fall back to <code>remote_input</code> over Socket.IO</li>
+            <li data-t="ch.i4">Host draws a pointer overlay and logs events; it does not inject them into the OS</li>
+            <li data-t="ch.i5">View-only mode on the connect screen suppresses every input event; F6 releases keyboard capture</li>
+          </ul>
+<pre>{"type":"mousedown","x":840,"y":380}</pre>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="protocol">
+    <div class="wrap">
+      <div class="sec-head">
+        <p class="eyebrow" data-t="proto.eyebrow">Signaling protocol</p>
+        <h2 data-t="proto.h2">Ten Socket.IO events in both directions</h2>
+        <p data-t="proto.sub">All ids are trimmed and upper-cased. <code>register_host</code> and <code>join_session</code> use acknowledgements; signaling events are relayed only between the current host and client of the same session.</p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th data-t="proto.colEvent">Event</th><th data-t="proto.colDir">Direction</th><th data-t="proto.colWhy">Purpose</th></tr>
+          </thead>
+          <tbody>
+            <tr><td class="ev">register_host</td><td class="dir">host &rarr; relay</td><td data-t="proto.r1">Registers a session id, PIN and resolution. Rejects an id owned by another socket and caps the registry at 500 sessions.</td></tr>
+            <tr><td class="ev">join_session</td><td class="dir">viewer &rarr; relay</td><td data-t="proto.r2">Checks the PIN and lockout, attaches the viewer as the only client and notifies the host.</td></tr>
+            <tr><td class="ev">client_connected</td><td class="dir">relay &rarr; host</td><td data-t="proto.r3">A viewer is waiting. The host tears down any old peer and waits for an offer.</td></tr>
+            <tr><td class="ev">client_disconnected</td><td class="dir">relay &rarr; host</td><td data-t="proto.r4">The viewer left. The host closes its peer connection and waits for the next join.</td></tr>
+            <tr><td class="ev">host_disconnected</td><td class="dir">relay &rarr; viewer</td><td data-t="proto.r5">The host socket dropped and the session was removed from the Map.</td></tr>
+            <tr><td class="ev">replaced</td><td class="dir">relay &rarr; viewer</td><td data-t="proto.r6">A second viewer joined or the host re-registered over the session; this viewer is detached.</td></tr>
+            <tr><td class="ev">webrtc_offer</td><td class="dir">viewer &rarr; host</td><td data-t="proto.r7">SDP offer. The viewer is always the offerer and opens the three data channels.</td></tr>
+            <tr><td class="ev">webrtc_answer</td><td class="dir">host &rarr; viewer</td><td data-t="proto.r8">SDP answer from the host peer connection.</td></tr>
+            <tr><td class="ev">webrtc_ice_candidate</td><td class="dir">both ways</td><td data-t="proto.r9">Trickled ICE candidates, buffered on each side until the remote description is applied.</td></tr>
+            <tr><td class="ev">remote_input</td><td class="dir">viewer &rarr; host</td><td data-t="proto.r10">Fallback input relay over Socket.IO while the input data channel is not open yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="proto-note" data-t="proto.note">Session ids match <code>^[A-Z0-9._-]{2,32}$</code>; PINs are 4–64 characters. Wrong PINs are returned as a plain error; the lock triggers on the fifth failure inside 60 seconds and lasts 30 seconds.</p>
+    </div>
+  </section>
+
+  <section id="screens">
+    <div class="wrap">
+      <div class="sec-head">
+        <p class="eyebrow" data-t="screens.eyebrow">Screens</p>
+        <h2 data-t="screens.h2">The app, captured from the running build</h2>
+        <p data-t="screens.sub">Every image below comes from the local server on port 3210 with Playwright Chromium. Select any shot to open it larger; use the arrow keys to move and Escape to close.</p>
+      </div>
+      <div class="gal" id="gal">
+        <figure class="shot wide">
+          <button type="button" data-full="shots/viewer-live.png" data-cap="s1c" data-t-aria="screens.open" aria-label="Open screenshot larger"><img src="shots/viewer-live.png" width="1280" height="720" alt="Viewer in a live session showing the demo source at 1280x720." data-t-alt="s1c" loading="lazy" decoding="async" /></button>
+          <figcaption data-t="s1c">Viewer · live session — ATLAS-PC at 13 FPS, 1280×720, demo source frames</figcaption>
+        </figure>
+        <figure class="shot">
+          <button type="button" data-full="shots/host-live.png" data-cap="s2c" data-t-aria="screens.open" aria-label="Open screenshot larger"><img src="shots/host-live.png" width="1280" height="800" alt="Host page with session codes, preview and viewer input log." data-t-alt="s2c" loading="lazy" decoding="async" /></button>
+          <figcaption data-t="s2c">Host · live — session codes, preview, FPS/frames/audio stats and the viewer input log</figcaption>
+        </figure>
+        <figure class="shot">
+          <button type="button" data-full="shots/viewer-connect.png" data-cap="s3c" data-t-aria="screens.open" aria-label="Open screenshot larger"><img src="shots/viewer-connect.png" width="1280" height="800" alt="Viewer connect screen with session id, PIN and view-only switch." data-t-alt="s3c" loading="lazy" decoding="async" /></button>
+          <figcaption data-t="s3c">Viewer · connect — session id, PIN, view-only switch and validation states</figcaption>
+        </figure>
+        <figure class="shot">
+          <button type="button" data-full="shots/host-setup.png" data-cap="s4c" data-t-aria="screens.open" aria-label="Open screenshot larger"><img src="shots/host-setup.png" width="1280" height="800" alt="Host setup view with generated code and PIN, demo note and start button." data-t-alt="s4c" loading="lazy" decoding="async" /></button>
+          <figcaption data-t="s4c">Host · setup — generated code and PIN, demo source note, capture start in one button</figcaption>
+        </figure>
+        <figure class="shot">
+          <button type="button" data-full="shots/viewer-lost.png" data-cap="s5c" data-t-aria="screens.open" aria-label="Open screenshot larger"><img src="shots/viewer-lost.png" width="1280" height="720" alt="Viewer lost overlay saying the host connection ended." data-t-alt="s5c" loading="lazy" decoding="async" /></button>
+          <figcaption data-t="s5c">Viewer · lost overlay — shown when the host stops, the viewer is replaced or the socket drops</figcaption>
+        </figure>
+        <figure class="shot tall">
+          <button type="button" data-full="shots/viewer-mobile.png" data-cap="s6c" data-t-aria="screens.open" aria-label="Open screenshot larger"><img src="shots/viewer-mobile.png" width="520" height="1125" alt="Mobile viewer connect screen at 390 by 844." data-t-alt="s6c" loading="lazy" decoding="async" /></button>
+          <figcaption data-t="s6c">Viewer · mobile connect — 390×844, no horizontal overflow</figcaption>
+        </figure>
+        <figure class="shot tall">
+          <button type="button" data-full="shots/viewer-live-mobile.png" data-cap="s7c" data-t-aria="screens.open" aria-label="Open screenshot larger"><img src="shots/viewer-live-mobile.png" width="520" height="1125" alt="Mobile viewer in a live session with the 16:9 stream under the top bar." data-t-alt="s7c" loading="lazy" decoding="async" /></button>
+          <figcaption data-t="s7c">Viewer · mobile live — the 16:9 stream sits under the top bar</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="start">
+    <div class="wrap">
+      <div class="sec-head">
+        <p class="eyebrow" data-t="start.eyebrow">Run and deploy</p>
+        <h2 data-t="start.h2">One process, two tabs, zero build step</h2>
+        <p data-t="start.sub">The client is plain HTML, CSS and JavaScript served from <code>public/</code>; Socket.IO is loaded from the server itself. There is no bundler, framework or database to configure.</p>
+      </div>
+      <div class="start-grid">
+        <div class="panel quick-panel">
+          <div class="qhead">
+            <h3 data-t="start.quickTitle">Run it locally</h3>
+            <button type="button" class="copy-btn" id="copyBtn" data-t="start.copy">Copy commands</button>
+          </div>
+<pre id="snippet"><span class="c"># Node.js 18 or newer</span>
+npm install
+npm start
+<span class="c"># viewer  http://localhost:3000/</span>
+<span class="c"># host    http://localhost:3000/host</span></pre>
+          <ol class="quick-steps">
+            <li><b>1</b><span data-t="start.st1">Install the three runtime dependencies: <code>express</code>, <code>socket.io</code> and <code>cors</code>.</span></li>
+            <li><b>2</b><span data-t="start.st2">Start the relay on port 3000, or set <code>PORT</code> to change it.</span></li>
+            <li><b>3</b><span data-t="start.st3">Open <code>/host</code>, keep or regenerate the code and PIN, then start sharing. The browser asks which screen or tab to capture.</span></li>
+            <li><b>4</b><span data-t="start.st4">Join from a second browser or device with the same code and PIN. Add <code>?source=demo</code> to <code>/host</code> to stream a generated test pattern without screen capture.</span></li>
+          </ol>
+        </div>
+        <div class="panel deploy-panel">
+          <h3 data-t="start.deployTitle">Deploy as one Node web service</h3>
+          <p data-t="start.deployText"><code>render.yaml</code> is a Render Blueprint: <code>npm ci</code>, <code>node server.js</code>, health check at <code>/healthz</code> and <code>ALLOWED_ORIGIN=*</code>. Any host that keeps WebSocket upgrades open can run it; a platform that only proxies plain HTTP will not carry Socket.IO sessions.</p>
+          <ul class="deploy-list">
+            <li data-t="start.deploy1">Set <code>ALLOWED_ORIGIN</code> to the exact origin that loads the client before exposing the relay to the public internet.</li>
+            <li data-t="start.deploy2">Serve over HTTPS: outside <code>localhost</code>, browsers only expose <code>getDisplayMedia</code> in a secure context.</li>
+            <li data-t="start.deploy3">No TURN server is bundled. Direct media depends on STUN and reachable UDP; symmetric NATs may need your own TURN configuration.</li>
+          </ul>
+          <div class="table-wrap" style="border-radius:10px">
+            <table class="env">
+              <thead><tr><th data-t="start.envCol1">Variable / route</th><th data-t="start.envCol2">Default</th><th data-t="start.envCol3">What it does</th></tr></thead>
+              <tbody>
+                <tr><td>PORT</td><td>3000</td><td data-t="start.env1">HTTP and Socket.IO port</td></tr>
+                <tr><td>ALLOWED_ORIGIN</td><td>*</td><td data-t="start.env2">CORS origin for HTTP and Socket.IO</td></tr>
+                <tr><td>GET /</td><td>—</td><td data-t="start.env3">Viewer page (public/index.html)</td></tr>
+                <tr><td>GET /host</td><td>—</td><td data-t="start.env4">Browser host page (public/host.html)</td></tr>
+                <tr><td>GET /healthz</td><td>—</td><td data-t="start.env5">JSON health: status, active sessions, uptime</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="limits" id="limits">
+        <div class="limits-head">
+          <h2 data-t="limits.h2">What this repository does not do</h2>
+          <span data-t="limits.eyebrow">Honest limits</span>
+        </div>
+        <div class="limits-grid">
+          <article><h3 data-t="limits.l1t">No OS-level control from the browser host</h3><p data-t="limits.l1d">The host logs the viewer's mouse and keyboard events and mirrors the pointer on its preview. A desktop agent that injects them into the operating system is not included.</p></article>
+          <article><h3 data-t="limits.l2t">STUN only, no TURN</h3><p data-t="limits.l2d">ICE uses stun.l.google.com:19302. Symmetric NATs and UDP-blocking firewalls can prevent a direct peer connection; there is no relayed media fallback.</p></article>
+          <article><h3 data-t="limits.l3t">One viewer per session</h3><p data-t="limits.l3d">A second join replaces the first viewer and sends replaced. If the host re-registers over a live session, the attached viewer is detached the same way.</p></article>
+          <article><h3 data-t="limits.l4t">PIN-only access control</h3><p data-t="limits.l4d">PINs are 4–64 characters and never logged. Five wrong PINs in 60 seconds lock the session for 30 seconds, in memory only; counts reset on restart.</p></article>
+          <article><h3 data-t="limits.l5t">Open CORS by default</h3><p data-t="limits.l5d">ALLOWED_ORIGIN defaults to *. There is no account system, TLS termination or per-IP rate limit; set the origin and put the process behind a reverse proxy before public use.</p></article>
+          <article><h3 data-t="limits.l6t">No hosted relay and no storage</h3><p data-t="limits.l6d">Sessions exist in a single process Map. This GitHub Pages site is static documentation only; nothing here accepts Socket.IO connections.</p></article>
+        </div>
+        <p class="limits-note" data-t="limits.note">The repository is an educational reference implementation of the signaling protocol and data-channel media path. Treat it as a starting point to harden, not a production remote-support product.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <div class="foot-brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.5" width="19" height="13" rx="2.5"></rect><path d="M8 20.5h8M12 16.5v4"></path></svg></span>WebRTC Remote Desktop</div>
+        <p data-t="foot.tagline">Express + Socket.IO signaling relay with a browser host and viewer for peer-to-peer screen sharing over WebRTC data channels.</p>
+      </div>
+      <div class="foot-col">
+        <h4 data-t="foot.col1">Repository</h4>
+        <a href="https://github.com/muhammertasci11/webrtc-remote-desktop-signaling" data-t="foot.repo">Source on GitHub ↗</a>
+        <a href="https://github.com/muhammertasci11/webrtc-remote-desktop-signaling#readme" data-t="foot.readme">README ↗</a>
+        <a href="https://github.com/muhammertasci11/webrtc-remote-desktop-signaling/blob/master/LICENSE" data-t="foot.license">MIT License ↗</a>
+      </div>
+      <div class="foot-col">
+        <h4 data-t="foot.col2">Author</h4>
+        <a href="https://muhammertasci11.github.io/" data-t="foot.author">Muhammer Taşçı ↗</a>
+        <a href="https://github.com/muhammertasci11" data-t="foot.gh">GitHub profile ↗</a>
+      </div>
+      <div class="foot-col">
+        <h4 data-t="foot.col3">On this page</h4>
+        <a href="#flow" data-t="nav.flow">How it works</a>
+        <a href="#protocol" data-t="nav.protocol">Protocol</a>
+        <a href="#start" data-t="nav.start">Run it</a>
+      </div>
+    </div>
+    <div class="foot-bot mono">
+      <span data-t="foot.bottom">MIT License · © 2026 Muhammer Taşçı · Static documentation on GitHub Pages</span>
+      <span>relay v1.0 · no live relay on this host</span>
+    </div>
+  </div>
+</footer>
+
+<dialog id="lb" aria-labelledby="lbTitle">
+  <div class="lb-top">
+    <span id="lbCount">1 / 7</span>
+    <span id="lbTitle" data-t="lb.title">Screenshot</span>
+    <span class="lb-btns">
+      <button type="button" class="lb-btn" id="lbPrev" data-t-aria="lb.prev" aria-label="Previous screenshot">←</button>
+      <button type="button" class="lb-btn" id="lbNext" data-t-aria="lb.next" aria-label="Next screenshot">→</button>
+      <button type="button" class="lb-btn" id="lbClose" data-t-aria="lb.close" aria-label="Close">✕</button>
+    </span>
+  </div>
+  <div class="lb-body"><img id="lbImg" alt="" /></div>
+  <div class="lb-cap" id="lbCap"></div>
+</dialog>
+
+<script>
+(function () {
+  "use strict";
+
+  var TR = {
+    "skip": "İçeriğe atla",
+    "nav.aria": "Sayfa bölümleri",
+    "nav.flow": "Nasıl çalışır",
+    "nav.channels": "Kanallar",
+    "nav.protocol": "Protokol",
+    "nav.screens": "Ekranlar",
+    "nav.start": "Çalıştır",
+    "nav.lang": "Dil",
+    "nav.repo": "GitHub deposu",
+    "hero.kicker": "WebRTC P2P ekran paylaşımı · Socket.IO sinyalleşme",
+    "hero.h1": "Ekranın karşı tarafa <span class=\"hl\">doğrudan</span> aksın.",
+    "hero.lead": "Tarayıcı host bir ekranı ya da sekmeyi yakalar; JPEG karelerini, 24 kHz PCM sesini ve girdi olaylarını WebRTC veri kanallarına yazar. Viewer aynı sayfadan oturum kodu ve PIN ile katılır. Node relay yalnızca SDP ve ICE el sıkışmasını taşır.",
+    "hero.cta1": "GitHub deposunu aç ↗",
+    "hero.cta2": "Nasıl çalıştığını gör ↓",
+    "hero.note": "Bu repo için yayında bir relay yok. Bu GitHub Pages sitesi statik dokümantasyondur; relay'i kendi makinende <code>npm start</code> ile çalıştır ya da Node servisini kendin yayınla.",
+    "sheet.aria": "Oturum topolojisi diyagramı",
+    "sheet.badge": "demo topoloji",
+    "sheet.svgAria": "Host ve viewer, el sıkışma için Socket.IO sinyal relay'i üzerinden bağlanır; ardından veriyi doğrudan WebRTC veri kanallarıyla paylaşır.",
+    "sheet.legend1": "Socket.IO sinyalleşmesi",
+    "sheet.legend2": "doğrudan WebRTC verisi",
+    "facts.f1l": "eş başına veri kanalı",
+    "facts.f2l": "hedef JPEG kare hızı",
+    "facts.f3l": "mono PCM ses",
+    "facts.f4l": "yolda medya sunucusu",
+    "demo.rec": "KAYDEDİLMİŞ OTURUM",
+    "demo.alt": "Viewer'ın ATLAS-PC oturumuna katılıp canlı kareleri alması, girdi olayları göndermesi ve host durunca kopma katmanını görmesinin kaydı.",
+    "demo.title": "Çalışan uygulamanın gerçek kaydı",
+    "demo.text": "Bağlantı ekranı, canlı kareler, girdi olayları ve host durunca gelen katman; localhost üzerinde iki headless Chromium penceresinden kaydedildi. Host, kayıtta kişisel masaüstü görünmesin diye yerleşik demo kaynağını (<code>/host?source=demo</code>) kullanıyor.",
+    "flow.eyebrow": "Oturum yaşam döngüsü",
+    "flow.h2": "Tek Map, dört adım, medya sunucusu yok",
+    "flow.sub": "Relay tek bir Express + Socket.IO sürecidir. Canlı oturumları bellekte tutar, katılımları doğrular ve sinyal mesajlarını diğer eşe iletir. Geri kalan her şey iki tarayıcı arasında olur.",
+    "flow.s1t": "Host kaydolur",
+    "flow.s1d": "<code>/host</code> sayfasında tarayıcı oturum ID ve PIN seçer, <code>getDisplayMedia</code> ile ekran akışı ister, ardından kodlanan çözünürlükle <code>register_host</code> gönderir. Yakalama iptal edilir ya da ID reddedilirse kurulum ekranında kalır.",
+    "flow.s2t": "Viewer katılır",
+    "flow.s2d": "<code>/</code> sayfasında viewer kod ve PIN'i <code>join_session</code> ile gönderir. Relay PIN'i ve kilidi denetler, viewer'ı oturumun tek istemcisi olarak bağlar ve host'a <code>client_connected</code> yollar.",
+    "flow.s3t": "Offer, answer, ICE",
+    "flow.s3d": "Viewer eş bağlantıyı ve üç veri kanalını oluşturur, SDP offer gönderir. İki eş de ICE adaylarını relay üzerinden trickle eder; erken gelen adaylar uzak tanım yazılana kadar bekler.",
+    "flow.s4t": "Oturumu veri kanalları taşır",
+    "flow.s4d": "Host JPEG karelerini ve PCM parçalarını <code>video</code> ile <code>audio</code> kanallarına yazar. Viewer fare ve klavye olaylarını <code>input</code> üzerinden geri gönderir. Relay tek bir kare bile görmez.",
+    "flow.traceTitle": "SİNYAL İZİ",
+    "flow.secretTitle": "Relay'in hiç görmedikleri",
+    "flow.b1": "<b>Kare ya da ses yok.</b> Ekran verisi yalnızca veri kanallarını kullanır; Socket.IO SDP, ICE ve girdi yedeğini taşır.",
+    "flow.b2": "<b>Veritabanı yok.</b> Oturum ID, PIN, soket kimlikleri, çözünürlük ve kilit sayaçları tek bir <code>Map</code> içinde yaşar ve süreç yeniden başlayınca kaybolur.",
+    "flow.b3": "<b>Günlükte PIN yok.</b> PIN sunucu tarafında karşılaştırılır; konsol satırları yalnızca oturum ID'sini ve çözünürlüğü içerir.",
+    "flow.b4": "<b>Arta kalan oturum yok.</b> Host ayrılınca oturum silinir ve viewer'a haber verilir; viewer ayrılınca host eş bağlantıyı kapatır.",
+    "ch.eyebrow": "Veri kanalları",
+    "ch.h2": "Üç kanal, her birinin tek işi",
+    "ch.sub": "Offer'ı her zaman viewer üretir ve üç kanalı da o açar. Kare ve ses sınırları <code>public/host.js</code> içindeki sabitlerdir; protokol yükleri düz JSON ve ikili tamponlardır, farklı bir istemci de aynı oturumu konuşabilir.",
+    "ch.vTag": "sıralı · ikili",
+    "ch.vSub": "Host → viewer. Yakalanan ekranın JPEG kopyası; zamanlayıcı ve geri basınç denetimiyle gönderilir.",
+    "ch.v1": "Canvas en fazla 1280 px genişliğe indirilir, boyutlar çift sayıya yuvarlanır",
+    "ch.v2": "JPEG kalitesi 0.62, 12 FPS aralığı, aynı anda tek kodlama",
+    "ch.v3": "256 KB üzerindeki kareler gönderilmeden önce düşürülür",
+    "ch.v4": "<code>bufferedAmount</code> 1 MB'ı geçince gönderim duraklar",
+    "ch.v5": "Viewer bir <code>&lt;img&gt;</code> üzerinde object URL değiştirir ve FPS'i 1 s penceresinde sayar",
+    "ch.aTag": "sırasız · ikili",
+    "ch.aSub": "Host → viewer. Tarayıcı ses izi veriyorsa yakalanan izden alınan sistem ya da sekme sesi.",
+    "ch.a1": "PCM Int16, mono, 24 000 Hz",
+    "ch.a2": "AudioWorklet ile tap, ardından cihaz hızından doğrusal resample",
+    "ch.a3": "<code>bufferedAmount</code> 512 KB'ı aşınca ya da cihaz 24 kHz altında çalışırsa atlanır",
+    "ch.a4": "Viewer her parçayı 24 kHz Web Audio ile arka arkaya zamanlar",
+    "ch.iTag": "sıralı · JSON",
+    "ch.iSub": "Viewer → host. Fare, tekerlek, dokunma ve klavye olayları host çözünürlüğüne ölçeklenir.",
+    "ch.i1": "<code>mousemove</code>, <code>mousedown</code>, <code>mouseup</code>, <code>scroll</code>, <code>keydown</code>, <code>keyup</code>",
+    "ch.i2": "Karedeki görüntü kutusundan host piksel koordinatlarına dönüştürülür",
+    "ch.i3": "Kanal görüşülürken olaylar Socket.IO üzerindeki <code>remote_input</code> yedeğine düşer",
+    "ch.i4": "Host işaretçi katmanı çizer ve olayları günlüğe yazar; işletim sistemine enjekte etmez",
+    "ch.i5": "Bağlantı ekranındaki sadece izleme kipi tüm girdileri susturur; F6 klavye yakalamayı bırakır",
+    "proto.eyebrow": "Sinyal protokolü",
+    "proto.h2": "İki yönde on Socket.IO olayı",
+    "proto.sub": "Tüm kimlikler kırpılır ve büyük harfe çevrilir. <code>register_host</code> ve <code>join_session</code> onay (acknowledgement) kullanır; sinyal olayları yalnızca aynı oturumun güncel host'u ile istemcisi arasında iletilir.",
+    "proto.colEvent": "Olay",
+    "proto.colDir": "Yön",
+    "proto.colWhy": "Görev",
+    "proto.r1": "Oturum ID, PIN ve çözünürlük kaydeder. Başka bir sokete ait ID'yi reddeder; kayıt defterini 500 oturumla sınırlar.",
+    "proto.r2": "PIN'i ve kilidi denetler, viewer'ı tek istemci olarak bağlar ve host'a haber verir.",
+    "proto.r3": "Bir viewer bekliyor. Host eski eş bağlantıyı kapatır ve offer bekler.",
+    "proto.r4": "Viewer ayrıldı. Host eş bağlantısını kapatır ve bir sonraki katılımı bekler.",
+    "proto.r5": "Host soketi düştü ve oturum Map'ten silindi.",
+    "proto.r6": "İkinci bir viewer katıldı ya da host oturumun üzerine yeniden kaydoldu; bu viewer bağlantıdan ayrıldı.",
+    "proto.r7": "SDP offer. Offer'ı her zaman viewer üretir ve üç veri kanalını açar.",
+    "proto.r8": "Host eş bağlantısından SDP answer.",
+    "proto.r9": "Trickle ICE adayları; her iki taraf da uzak tanım uygulanana kadar kuyruklar.",
+    "proto.r10": "Girdi veri kanalı henüz açık değilken Socket.IO üzerinden yedek girdi aktarımı.",
+    "proto.note": "Oturum kimlikleri <code>^[A-Z0-9._-]{2,32}$</code> desenine uyar; PIN'ler 4–64 karakterdir. Hatalı PIN düz hata olarak döner; 60 saniye içindeki beşinci hatada 30 saniyelik kilit devreye girer.",
+    "screens.eyebrow": "Ekran görüntüleri",
+    "screens.h2": "Çalışan derlemeden alınan uygulama",
+    "screens.sub": "Aşağıdaki her görüntü 3210 portundaki yerel sunucudan Playwright Chromium ile alındı. Büyütmek için bir kareye dokun; ok tuşlarıyla gez, Escape ile kapat.",
+    "screens.open": "Ekran görüntüsünü büyüt",
+    "s1c": "Viewer · canlı oturum — ATLAS-PC, 13 FPS, 1280×720, demo kaynak kareleri",
+    "s2c": "Host · canlı — oturum kodları, önizleme, FPS/kare/ses sayaçları ve viewer girdi günlüğü",
+    "s3c": "Viewer · bağlantı — oturum ID, PIN, sadece izleme anahtarı ve doğrulama durumları",
+    "s4c": "Host · kurulum — üretilen kod ve PIN, demo kaynağı notu, tek düğmeyle yakalamayı başlat",
+    "s5c": "Viewer · kopma katmanı — host durunca, viewer değiştirilince ya da soket düşünce görünür",
+    "s6c": "Viewer · mobil bağlantı — 390×844, yatay taşma yok",
+    "s7c": "Viewer · mobil canlı — 16:9 yayın üst çubuğun altında durur",
+    "start.eyebrow": "Çalıştır ve yayınla",
+    "start.h2": "Tek süreç, iki sekme, sıfır derleme adımı",
+    "start.sub": "İstemci <code>public/</code> altından sunulan düz HTML, CSS ve JavaScript'tir; Socket.IO sunucunun kendisinden yüklenir. Ayarlanacak paketleyici, çatı ya da veritabanı yoktur.",
+    "start.quickTitle": "Yerelde çalıştır",
+    "start.copy": "Komutları kopyala",
+    "start.st1": "Üç çalışma zamanı bağımlılığını kur: <code>express</code>, <code>socket.io</code> ve <code>cors</code>.",
+    "start.st2": "Relay'i 3000 portunda başlat ya da değiştirmek için <code>PORT</code> ayarla.",
+    "start.st3": "<code>/host</code> adresini aç, kodu ve PIN'i koru ya da yenile, yayını başlat. Tarayıcı hangi ekran veya sekmeyi yakalayacağını sorar.",
+    "start.st4": "İkinci bir tarayıcı ya da cihazdan aynı kod ve PIN ile katıl. Ekran yakalamadan üretilmiş test deseni için <code>/host</code> adresine <code>?source=demo</code> ekle.",
+    "start.deployTitle": "Tek Node web servisi olarak yayınla",
+    "start.deployText": "<code>render.yaml</code> bir Render Blueprint'idir: <code>npm ci</code>, <code>node server.js</code>, <code>/healthz</code> sağlık denetimi ve <code>ALLOWED_ORIGIN=*</code>. WebSocket yükseltmelerini açık tutan her barındırıcı çalıştırabilir; yalnızca düz HTTP vekilliği yapan platform Socket.IO oturumlarını taşımaz.",
+    "start.deploy1": "Relay'i internete açmadan önce <code>ALLOWED_ORIGIN</code> değerini istemciyi yükleyen tam kaynağa ayarla.",
+    "start.deploy2": "HTTPS üzerinden sun: <code>localhost</code> dışında tarayıcılar <code>getDisplayMedia</code> özelliğini yalnızca güvenli bağlamda açar.",
+    "start.deploy3": "Paketle gelen bir TURN sunucusu yok. Doğrudan medya STUN'a ve erişilebilir UDP'ye bağlıdır; simetrik NAT'lar kendi TURN ayarını gerektirebilir.",
+    "start.envCol1": "Değişken / rota",
+    "start.envCol2": "Varsayılan",
+    "start.envCol3": "Ne yapar",
+    "start.env1": "HTTP ve Socket.IO portu",
+    "start.env2": "HTTP ve Socket.IO için CORS kaynağı",
+    "start.env3": "Viewer sayfası (public/index.html)",
+    "start.env4": "Tarayıcı host sayfası (public/host.html)",
+    "start.env5": "JSON sağlık: durum, etkin oturumlar, çalışma süresi",
+    "limits.h2": "Bu depo neleri yapmaz",
+    "limits.eyebrow": "Dürüst sınırlar",
+    "limits.l1t": "Tarayıcı host'tan işletim sistemi denetimi yok",
+    "limits.l1d": "Host, viewer'ın fare ve klavye olaylarını günlüğe yazar ve önizlemede işaretçiyi gösterir. Bunları işletim sistemine enjekte eden bir masaüstü ajanı dahil değildir.",
+    "limits.l2t": "Yalnızca STUN, TURN yok",
+    "limits.l2d": "ICE, stun.l.google.com:19302 sunucusunu kullanır. Simetrik NAT'lar ve UDP engelleyen güvenlik duvarları doğrudan eş bağlantıyı engelleyebilir; aktarılan medya yedeği yoktur.",
+    "limits.l3t": "Oturum başına tek viewer",
+    "limits.l3d": "İkinci katılım ilk viewer'ın yerine geçer ve replaced gönderir. Host canlı oturumun üzerine yeniden kaydolursa bağlı viewer aynı şekilde ayrılır.",
+    "limits.l4t": "Yalnızca PIN ile erişim denetimi",
+    "limits.l4d": "PIN'ler 4–64 karakterdir ve günlüğe yazılmaz. 60 saniyede beş hatalı PIN oturumu 30 saniye kilitler; sayaçlar yalnızca bellekte tutulur ve yeniden başlatmada sıfırlanır.",
+    "limits.l5t": "Varsayılan olarak açık CORS",
+    "limits.l5d": "ALLOWED_ORIGIN varsayılanı * değeridir. Hesap sistemi, TLS sonlandırma ya da IP başına hız sınırı yoktur; herkese açmadan önce kaynağı ayarla ve süreci bir ters vekil sunucunun arkasına koy.",
+    "limits.l6t": "Barındırılan relay ve kalıcı veri yok",
+    "limits.l6d": "Oturumlar tek sürecin Map'inde yaşar. Bu GitHub Pages sitesi yalnızca statik dokümantasyondur; burada Socket.IO bağlantısı kabul eden hiçbir şey yoktur.",
+    "limits.note": "Depo, sinyal protokolü ve veri kanalı medya yolunun eğitim amaçlı bir referans uygulamasıdır. Üretime alınacaksa sağlamlaştırılacak bir başlangıç noktası olarak görülmelidir; üretim kalitesinde bir uzaktan destek ürünü değildir.",
+    "foot.tagline": "WebRTC veri kanalları üzerinden eşler arası ekran paylaşımı için Express + Socket.IO sinyal relay'i, tarayıcı host ve viewer.",
+    "foot.col1": "Depo",
+    "foot.repo": "GitHub'da kaynak ↗",
+    "foot.readme": "README ↗",
+    "foot.license": "MIT Lisansı ↗",
+    "foot.col2": "Yazar",
+    "foot.author": "Muhammer Taşçı ↗",
+    "foot.gh": "GitHub profili ↗",
+    "foot.col3": "Bu sayfada",
+    "foot.bottom": "MIT Lisansı · © 2026 Muhammer Taşçı · GitHub Pages'te statik dokümantasyon",
+    "lb.title": "Ekran görüntüsü",
+    "lb.prev": "Önceki ekran görüntüsü",
+    "lb.next": "Sonraki ekran görüntüsü",
+    "lb.close": "Kapat"
+  };
+
+  var TITLE = {
+    en: "WebRTC Remote Desktop — P2P screen sharing with a signaling relay",
+    tr: "WebRTC Uzaktan Masaüstü — sinyal relay'i ile P2P ekran paylaşımı"
+  };
+  var DESC = {
+    en: "A Node.js Socket.IO signaling relay with a browser host and browser viewer: JPEG frames, 24 kHz PCM audio and input events travel over WebRTC data channels.",
+    tr: "Node.js Socket.IO sinyal relay'i, tarayıcı host ve viewer: JPEG kareleri, 24 kHz PCM ses ve girdi olayları WebRTC veri kanallarından geçer."
+  };
+
+  var STORE_KEY = "rtc-lang";
+  var lang = "en";
+  var snapshot = null;
+  var missing = [];
+  var report = { missing: missing, total: 0, applied: 0 };
+
+  function captureSnapshot() {
+    snapshot = [];
+    document.querySelectorAll("[data-t]").forEach(function (el) {
+      snapshot.push({ el: el, html: el.innerHTML });
+    });
+    document.querySelectorAll("[data-t-aria]").forEach(function (el) {
+      snapshot.push({ el: el, attr: "aria-label", value: el.getAttribute("aria-label") || "" });
+    });
+    document.querySelectorAll("[data-t-alt]").forEach(function (el) {
+      snapshot.push({ el: el, attr: "alt", value: el.getAttribute("alt") || "" });
+    });
+  }
+
+  function getText(key) {
+    if (lang === "tr") {
+      if (Object.prototype.hasOwnProperty.call(TR, key)) return TR[key];
+      missing.push(key);
+    }
+    return null;
+  }
+
+  function applyLang(next, persist) {
+    lang = next === "tr" ? "tr" : "en";
+    if (!snapshot) captureSnapshot();
+    missing.length = 0;
+    report.applied = 0;
+
+    snapshot.forEach(function (item) {
+      var key = item.el.getAttribute(item.attr ? (item.attr === "aria-label" ? "data-t-aria" : "data-t-alt") : "data-t");
+      var tr = getText(key);
+      if (item.attr) {
+        item.el.setAttribute(item.attr, tr !== null ? tr : item.value);
+      } else {
+        item.el.innerHTML = tr !== null ? tr : item.html;
+      }
+      if (tr !== null) report.applied += 1;
+    });
+
+    document.documentElement.lang = lang;
+    document.title = TITLE[lang];
+    var meta = document.querySelector('meta[name="description"]');
+    if (meta) meta.setAttribute("content", DESC[lang]);
+    document.querySelectorAll("[data-lang]").forEach(function (btn) {
+      btn.setAttribute("aria-pressed", btn.getAttribute("data-lang") === lang ? "true" : "false");
+    });
+    if (persist) {
+      try { localStorage.setItem(STORE_KEY, lang); } catch (error) { /* storage blocked */ }
+    }
+    window.__langReport = { lang: lang, missing: missing.slice(), applied: report.applied, total: snapshot.length };
+  }
+
+  document.querySelectorAll("[data-lang]").forEach(function (btn) {
+    btn.addEventListener("click", function () { applyLang(btn.getAttribute("data-lang"), true); });
+  });
+
+  var saved = null;
+  try { saved = localStorage.getItem(STORE_KEY); } catch (error) { /* storage blocked */ }
+  if (saved === "tr") applyLang("tr", false);
+  else applyLang("en", false);
+
+  /* ---------- Copy snippet ---------- */
+  var copyBtn = document.getElementById("copyBtn");
+  var snippet = document.getElementById("snippet");
+  var copyTimer = null;
+  function copySnippet() {
+    var text = snippet.innerText.replace(/\u00a0/g, " ");
+    function done() {
+      copyBtn.classList.add("copied");
+      copyBtn.textContent = lang === "tr" ? "Kopyalandı ✓" : "Copied ✓";
+      clearTimeout(copyTimer);
+      copyTimer = setTimeout(function () {
+        copyBtn.classList.remove("copied");
+        copyBtn.textContent = lang === "tr" ? TR["start.copy"] : "Copy commands";
+      }, 1600);
+    }
+    function fallback() {
+      var area = document.createElement("textarea");
+      area.value = text;
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      try { document.execCommand("copy"); done(); } catch (error) { /* clipboard blocked */ }
+      document.body.removeChild(area);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(fallback);
+    } else {
+      fallback();
+    }
+  }
+  copyBtn.addEventListener("click", copySnippet);
+
+  /* ---------- Lightbox ---------- */
+  var lb = document.getElementById("lb");
+  var lbImg = document.getElementById("lbImg");
+  var lbCap = document.getElementById("lbCap");
+  var lbCount = document.getElementById("lbCount");
+  var items = Array.prototype.slice.call(document.querySelectorAll("#gal button[data-full]"));
+  var current = 0;
+  var lastFocus = null;
+
+  function captionText(btn) {
+    var key = btn.getAttribute("data-cap");
+    if (lang === "tr" && TR[key]) return TR[key];
+    var fig = btn.closest("figure").querySelector("figcaption");
+    return fig ? fig.textContent.trim() : "";
+  }
+
+  function renderLightbox() {
+    var btn = items[current];
+    lbImg.src = btn.getAttribute("data-full");
+    lbImg.alt = captionText(btn);
+    lbCap.textContent = captionText(btn);
+    lbCount.textContent = (current + 1) + " / " + items.length;
+  }
+
+  function openLightbox(index) {
+    lastFocus = document.activeElement;
+    current = (index + items.length) % items.length;
+    renderLightbox();
+    if (typeof lb.showModal === "function") lb.showModal();
+    else lb.setAttribute("open", "");
+    document.body.style.overflow = "hidden";
+    document.getElementById("lbClose").focus();
+  }
+
+  function closeLightbox() {
+    if (lb.open) lb.close(); else lb.removeAttribute("open");
+    document.body.style.overflow = "";
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+
+  items.forEach(function (btn, index) {
+    btn.addEventListener("click", function () { openLightbox(index); });
+  });
+  document.getElementById("lbPrev").addEventListener("click", function () {
+    current = (current - 1 + items.length) % items.length;
+    renderLightbox();
+  });
+  document.getElementById("lbNext").addEventListener("click", function () {
+    current = (current + 1) % items.length;
+    renderLightbox();
+  });
+  document.getElementById("lbClose").addEventListener("click", closeLightbox);
+  lb.addEventListener("cancel", function (event) {
+    event.preventDefault();
+    closeLightbox();
+  });
+  document.addEventListener("keydown", function (event) {
+    if (!lb.open) return;
+    if (event.key === "ArrowRight") { current = (current + 1) % items.length; renderLightbox(); }
+    else if (event.key === "ArrowLeft") { current = (current - 1 + items.length) % items.length; renderLightbox(); }
+    else if (event.key === "Escape") { event.preventDefault(); closeLightbox(); }
+  });
+})();
+</script>
+</body>
+</html>

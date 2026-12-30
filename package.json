@@ -1,14 +1,20 @@
 {
-  "name": "remote-desktop-app",
+  "name": "webrtc-remote-desktop-signaling",
   "version": "1.0.0",
-  "description": "Secure Remote Desktop Relay Server",
+  "private": true,
+  "description": "WebRTC signaling relay with a browser viewer and browser host for peer-to-peer screen sharing.",
   "main": "server.js",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "dev": "node server.js"
   },
   "dependencies": {
     "cors": "^2.8.5",
-    "express": "^4.19.2",
-    "socket.io": "^4.7.5"
+    "express": "^4.22.1",
+    "socket.io": "^4.8.1"
   }
 }

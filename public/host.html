@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="WebRTC P2P tarayıcı host'u. Ekranını seç, oturum kodu ve PIN ile izleyiciye doğrudan yayınla.">
+    <meta name="theme-color" content="#070d19">
+    <title>Host · Ekranını paylaş — WebRTC P2P</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230e1830'/%3E%3Crect x='6' y='8' width='20' height='13' rx='2.5' fill='none' stroke='%238bb8ff' stroke-width='2'/%3E%3Cpath d='M11 25h10M16 21v4' fill='none' stroke='%238bb8ff' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="/style.css">
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="/host.js" defer></script>
+</head>
+<body class="page-host">
+    <a class="skip-link" href="#host-main">İçeriğe atla</a>
+
+    <header class="host-top">
+        <a class="brand" href="/">
+            <span class="brand-mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2.5" y="3.5" width="19" height="13" rx="2.5"></rect>
+                    <path d="M8 20.5h8M12 16.5v4"></path>
+                </svg>
+            </span>
+            <span class="brand-name">Uzaktan Masaüstü</span>
+            <span class="brand-tag">Host</span>
+        </a>
+        <a class="top-link" href="/">Viewer sayfası ↗</a>
+    </header>
+
+    <main id="host-main" class="host-main">
+        <section class="panel" aria-labelledby="host-title">
+            <div class="panel-head">
+                <p class="eyebrow">WebRTC P2P · Host</p>
+                <span class="host-status" id="host-status" data-state="idle">
+                    <span class="status-dot" aria-hidden="true"></span>
+                    <span id="host-status-text" role="status" aria-live="polite">Hazır</span>
+                </span>
+            </div>
+            <h1 id="host-title" class="share-title">Ekranını paylaş</h1>
+            <p class="panel-lead">Oturum kodunu ve PIN'i karşı tarafa ver. Ekranın bu tarayıcıdan JPEG kareler halinde, doğrudan WebRTC veri kanalı üzerinden izleyiciye akar.</p>
+
+            <div id="setup-view">
+                <p class="share-hint hidden" id="demo-note"><strong>Demo kaynağı:</strong> ekran yakalama yerine tarayıcının çizdiği test deseni yayınlanıyor.</p>
+                <form id="host-form" novalidate>
+                    <div class="field">
+                        <div class="field-label">
+                            <label for="host-session">Oturum ID</label>
+                            <button type="button" class="copy-btn" id="btn-new-session">Yeni kod</button>
+                        </div>
+                        <input class="input" id="host-session" name="sessionId" type="text" placeholder="OFIS-PC"
+                            autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="32" required>
+                    </div>
+                    <div class="field">
+                        <div class="field-label">
+                            <label for="host-pin">PIN kodu</label>
+                            <button type="button" class="copy-btn" id="btn-new-pin">Yeni PIN</button>
+                        </div>
+                        <input class="input" id="host-pin" name="pin" type="text" placeholder="6 hane"
+                            autocomplete="off" inputmode="numeric" maxlength="64" required>
+                    </div>
+                    <button type="submit" id="btn-start" class="btn btn-primary">
+                        <span class="spinner" aria-hidden="true"></span>
+                        <span class="btn-label">Ekranı seç ve yayına başla</span>
+                    </button>
+                </form>
+
+                <p class="share-hint">Tarayıcı host'u işletim sistemine fare ya da klavye enjekte edemez; izleyiciden gelen olaylar sağdaki panelde görüntülenir. Uçtan uca kontrol için masaüstü ajanı gerekir.</p>
+                <a class="share-link" href="/" target="_blank" rel="noopener">Viewer sayfasını yeni sekmede aç ↗</a>
+                <a class="share-link" href="/host?source=demo">Ekran seçmeden demo kaynağıyla dene ↗</a>
+            </div>
+
+            <div id="host-error" class="error-banner hidden" role="alert" aria-live="assertive"></div>
+
+            <div id="live-view" class="hidden">
+                <div class="code-grid">
+                    <div class="code-tile">
+                        <div class="code-tile-head">
+                            <span class="code-label">Oturum ID</span>
+                            <button type="button" class="copy-btn" id="copy-session">Kopyala</button>
+                        </div>
+                        <div class="code-value" id="code-session">—</div>
+                    </div>
+                    <div class="code-tile">
+                        <div class="code-tile-head">
+                            <span class="code-label">PIN</span>
+                            <button type="button" class="copy-btn" id="copy-pin">Kopyala</button>
+                        </div>
+                        <div class="code-value" id="code-pin">—</div>
+                    </div>
+                </div>
+                <p class="share-hint">İzleyici sayfasında <strong>/</strong> adresini aç, bu oturum ID ve PIN ile bağlan.</p>
+                <a class="share-link" href="/" target="_blank" rel="noopener">Viewer sayfasını yeni sekmede aç ↗</a>
+                <button type="button" id="btn-stop" class="btn btn-stop">Yayını durdur</button>
+            </div>
+        </section>
+
+        <section class="panel" aria-label="Önizleme ve izleyici girdileri">
+            <div class="panel-head">
+                <span class="eyebrow">Önizleme</span>
+                <span class="mini-stats" aria-hidden="true">
+                    <span id="stat-resolution">—</span>
+                    <span class="sep">·</span>
+                    <span id="stat-fps">0 FPS</span>
+                    <span class="sep">·</span>
+                    <span id="stat-frames">0 kare</span>
+                    <span class="sep hidden" id="stat-audio-sep">·</span>
+                    <span class="hidden" id="stat-audio">SES · PCM 24K</span>
+                </span>
+            </div>
+
+            <div class="preview-wrap" id="preview-wrap">
+                <canvas id="preview-canvas" width="1280" height="720" aria-label="Paylaşılan ekranın önizlemesi"></canvas>
+                <div class="preview-empty" id="preview-empty">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="2.5" y="3.5" width="19" height="13" rx="2.5"></rect>
+                        <path d="M8 20.5h8M12 16.5v4"></path>
+                    </svg>
+                    <p><strong>Önizleme henüz yok</strong>Ekranı seçip yayını başlattığında kareler burada görünür.</p>
+                </div>
+                <span class="pointer" id="pointer" aria-hidden="true"></span>
+            </div>
+
+            <div class="input-row">
+                <div class="input-head">
+                    <span class="eyebrow">Viewer girdileri</span>
+                    <span class="count" id="input-count">0 olay</span>
+                </div>
+                <ul class="input-log" id="input-log">
+                    <li class="empty" id="input-empty">İzleyici bağlanınca fare ve klavye olayları burada görünür.</li>
+                </ul>
+                <p class="input-note">Olaylar WebRTC <code>input</code> veri kanalından gelir; tarayıcı bunları işletim sistemine iletmez.</p>
+            </div>
+        </section>
+    </main>
+</body>
+</html>
